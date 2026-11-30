@@ -1,0 +1,411 @@
+# Knowledge for "? ..." – tasks and the matching commands.
+#
+# Format:
+#   [Title]
+#   keywords = words to search for (German, English, colloquial)
+#   command                     # explanation (shown to the user)
+#   hint = optional extra line, `like this` highlights a command
+#
+# Own entries go to ~/.config/shell-tips/tasks.txt (same format).
+
+# --- Getting around ----------------------------------------------------------
+
+[Wo bin ich gerade?]
+keywords = wo bin aktuell aktueller ordner verzeichnis pfad pwd where current directory
+pwd                             # zeigt den aktuellen Ordner
+hint = `~` ist die Abkürzung für deinen Home-Ordner (/home/deinname).
+
+[Inhalt eines Ordners anzeigen]
+keywords = anzeigen auflisten inhalt dateien ordner zeigen liste list files ls was liegt
+ls                              # Dateien im aktuellen Ordner
+ls -la                          # alle, auch versteckte, mit Details
+ls -lh ordner/                  # Details mit lesbaren Größen (K, M, G)
+ls -lt                          # neueste zuerst
+
+[Ordner wechseln]
+keywords = cd wechseln gehen navigieren ordner verzeichnis hoch zurueck change directory
+cd ordner/                      # in einen Ordner hinein
+cd ..                           # eine Ebene nach oben
+cd                              # zurück in den Home-Ordner
+cd -                            # zurück zum vorherigen Ordner
+hint = Die ersten Buchstaben tippen und Tab drücken – bash ergänzt den Namen.
+
+[Versteckte Dateien anzeigen]
+keywords = versteckt versteckte verborgen hidden punkt dotfiles unsichtbar
+ls -a                           # zeigt auch Dateien mit Punkt am Anfang
+hint = Dateien wie .bashrc sind versteckt, weil sie mit einem Punkt beginnen. Im Dateimanager: Strg+H.
+
+[Ordnerstruktur als Baum anzeigen]
+keywords = baum struktur tree uebersicht unterordner
+tree -L 2                       # zwei Ebenen tief (vorher: sudo apt install tree)
+find . -maxdepth 2              # geht auch ohne Zusatzprogramm
+
+# --- Files and folders ----------------------------------------------------
+
+[Ordner anlegen]
+keywords = ordner verzeichnis anlegen erstellen neu neuer machen mkdir create folder
+mkdir neuer-ordner
+mkdir -p a/b/c                  # mit allen Zwischenordnern
+
+[Leere Datei anlegen]
+keywords = datei anlegen erstellen neu neue leer leere touch create file
+touch notizen.txt
+
+[Datei oder Ordner kopieren]
+keywords = kopieren kopie copy duplizieren cp datei ordner
+cp datei.txt kopie.txt
+cp datei.txt ordner/            # in einen Ordner kopieren
+cp -r ordner/ kopie-ordner/     # ganzen Ordner kopieren
+
+[Verschieben oder umbenennen]
+keywords = verschieben umbenennen move rename mv name aendern
+mv alt.txt neu.txt              # umbenennen
+mv datei.txt ordner/            # verschieben
+
+[Dateien oder Ordner löschen]
+keywords = loeschen entfernen delete remove rm datei ordner papierkorb weg
+gio trash datei.txt             # in den Papierkorb (die sichere Variante)
+rm datei.txt                    # endgültig löschen
+rm -r ordner/                   # Ordner samt Inhalt endgültig löschen
+hint = `rm` kennt keinen Papierkorb – weg ist weg. Im Zweifel `gio trash`.
+
+[Datei anzeigen]
+keywords = anzeigen lesen inhalt datei ansehen angucken cat less show read view
+less datei.txt                  # zum Blättern (q beendet, / sucht)
+cat datei.txt                   # alles auf einmal ausgeben
+head -n 20 datei.txt            # die ersten 20 Zeilen
+tail -n 20 datei.txt            # die letzten 20 Zeilen
+
+[Datei im Terminal bearbeiten]
+keywords = bearbeiten editieren editor aendern schreiben nano edit text
+nano datei.txt                  # Strg+O speichert, Strg+X beendet
+hint = Falls du in vim gelandet bist: Esc drücken, dann `:q!` und Enter.
+
+[Datei mit dem passenden Programm öffnen]
+keywords = oeffnen starten programm doppelklick open xdg dateimanager
+xdg-open datei.pdf              # wie ein Doppelklick
+xdg-open .                      # aktuellen Ordner im Dateimanager zeigen
+
+[Dateien finden]
+keywords = finden suchen datei dateien name wo liegt find search locate verschwunden
+find . -iname '*urlaub*'        # hier und in allen Unterordnern, Groß/klein egal
+find ~ -name '*.pdf'            # alle PDFs im Home-Ordner
+find . -mtime -1                # in den letzten 24 Stunden geändert
+
+[Text in Dateien suchen]
+keywords = text suchen inhalt grep wort zeile finden durchsuchen enthaelt
+grep -i 'wort' datei.txt        # Groß/klein egal
+grep -rin 'wort' ordner/        # alle Dateien im Ordner, mit Zeilennummer
+
+[Text in einer Datei ersetzen]
+keywords = ersetzen austauschen replace sed suchen
+sed -i 's/alt/neu/g' datei.txt  # ändert die Datei direkt!
+hint = Ohne `-i` zeigt sed das Ergebnis nur an – gut zum Ausprobieren.
+
+[Zeilen oder Dateien zählen]
+keywords = zaehlen zeilen woerter anzahl wieviele viele wc count
+wc -l datei.txt                 # Zeilen einer Datei
+ls | wc -l                      # Einträge im Ordner
+
+[Sortieren und Doppelte entfernen]
+keywords = sortieren sort doppelt doppelte duplikate uniq einmalig
+sort datei.txt
+sort -u datei.txt               # sortiert, ohne Doppelte
+sort datei.txt | uniq -c        # zählt, wie oft jede Zeile vorkommt
+
+[Zwei Dateien vergleichen]
+keywords = vergleichen unterschied unterschiede diff compare gleich
+diff alt.txt neu.txt
+diff -r ordner1/ ordner2/       # ganze Ordner vergleichen
+
+[Verknüpfung (Link) anlegen]
+keywords = link verknuepfung symlink ln shortcut
+ln -s /pfad/zum/ziel name-der-verknuepfung
+
+[Dateityp herausfinden]
+keywords = typ dateityp art file format was ist erkennen
+file datei
+
+[Prüfsumme berechnen]
+keywords = pruefsumme checksum sha256 hash md5 iso download pruefen echt
+sha256sum datei.iso             # mit der Angabe auf der Download-Seite vergleichen
+
+# --- Archives ---------------------------------------------------------------
+
+[ZIP-Datei entpacken]
+keywords = zip entpacken auspacken extrahieren archiv unzip extract
+unzip datei.zip                 # ins aktuelle Verzeichnis
+unzip datei.zip -d ordner/      # in einen bestimmten Ordner
+unzip -l datei.zip              # nur anzeigen, was drin ist
+
+[ZIP-Datei erstellen]
+keywords = zip packen einpacken erstellen komprimieren archiv zippen
+zip -r archiv.zip ordner/
+
+[tar.gz / tar.xz entpacken]
+keywords = tar gz tgz xz bz2 entpacken auspacken extrahieren archiv tarball extract
+tar -xf archiv.tar.gz           # tar erkennt gz, xz, bz2 selbst
+tar -xf archiv.tar.gz -C ordner/   # in einen bestimmten Ordner
+tar -tf archiv.tar.gz           # nur anzeigen, was drin ist
+
+[tar.gz erstellen]
+keywords = tar gz packen einpacken erstellen komprimieren archiv backup sichern
+tar -czf archiv.tar.gz ordner/
+
+# --- Permissions ----------------------------------------------------------------
+
+[Als Administrator ausführen]
+keywords = admin administrator root sudo rechte superuser adminrechte erlaubt
+sudo befehl                     # einen Befehl mit Admin-Rechten
+sudo !!                         # den letzten Befehl mit sudo wiederholen
+hint = Beim Passwort-Tippen erscheinen keine Sternchen – das ist normal.
+
+[Datei ausführbar machen / Skript starten]
+keywords = ausfuehrbar ausfuehren skript script starten chmod executable run sh
+chmod +x skript.sh              # einmalig: Ausführen erlauben
+./skript.sh                     # Skript im aktuellen Ordner starten
+
+[Rechte anzeigen und verstehen]
+keywords = rechte datei dateien berechtigung berechtigungen permission permissions rwx zugriff
+ls -l datei                     # z. B. -rw-r--r--
+hint = r = lesen, w = schreiben, x = ausführen; drei Gruppen: Besitzer, Gruppe, alle anderen.
+
+[Besitzer ändern]
+keywords = besitzer eigentuemer owner chown gehoert gehoeren
+sudo chown $USER datei
+sudo chown -R $USER:$USER ordner/   # ganzer Ordner, samt Inhalt
+
+# --- Programs / packages ----------------------------------------------------
+
+[Programm installieren]
+keywords = installieren install programm software paket app apt herunterladen
+sudo apt install paketname
+sudo snap install name          # Snap-Pakete (wie im App-Zentrum)
+hint = Den Paketnamen findest du mit `apt search begriff`.
+
+[Paket suchen]
+keywords = paket pakete suchen finden apt search verfuegbar gibt
+apt search begriff
+apt show paketname              # Details zu einem Paket
+
+[Programm deinstallieren]
+keywords = deinstallieren entfernen loeschen programm paket uninstall remove
+sudo apt remove paketname
+sudo apt autoremove             # nicht mehr benötigte Abhängigkeiten aufräumen
+sudo snap remove name
+
+[System aktualisieren]
+keywords = update updates aktualisieren upgrade system neueste
+sudo apt update && sudo apt upgrade
+sudo snap refresh
+
+[Installierte Pakete auflisten]
+keywords = installiert installierte liste pakete welche programme list
+apt list --installed
+apt list --installed | grep name
+
+[.deb-Datei installieren]
+keywords = deb datei installieren heruntergeladen download paket
+sudo apt install ./datei.deb    # das ./ ist wichtig
+
+[Python-Pakete installieren]
+keywords = python pip paket installieren venv pipx modul bibliothek library
+sudo apt install python3-name   # wenn es das als Ubuntu-Paket gibt
+pipx install programm           # Python-Programme (vorher: sudo apt install pipx)
+python3 -m venv .venv           # eigene Umgebung fürs Projekt anlegen …
+source .venv/bin/activate       # … und aktivieren, danach geht pip install
+
+[Wo liegt ein Programm?]
+keywords = wo programm pfad which welcher type liegt befehl
+which python3
+type ll                         # zeigt auch Aliase und eingebaute Befehle
+
+# --- System ----------------------------------------------------------------
+
+[Freien Speicherplatz anzeigen]
+keywords = speicher speicherplatz platz frei festplatte voll disk space df
+df -h
+df -h ~                         # nur die Platte mit deinem Home-Ordner
+
+[Was belegt so viel Platz?]
+keywords = gross groesse belegt platz ordner verbrauch du size voll speicherfresser
+du -sh * | sort -h              # Größen im aktuellen Ordner, größte unten
+du -sh ordner/
+hint = Bequemer und interaktiv: `ncdu` (sudo apt install ncdu).
+
+[Arbeitsspeicher (RAM) anzeigen]
+keywords = ram arbeitsspeicher memory frei free speicher
+free -h
+
+[Laufende Programme anzeigen]
+keywords = prozesse prozess laufen laeuft programme taskmanager cpu last auslastung top htop
+top                             # q beendet
+htop                            # übersichtlicher (sudo apt install htop)
+ps aux | grep name              # bestimmtes Programm suchen
+
+[Programm beenden, das hängt]
+keywords = beenden kill haengt killen abschiessen stoppen prozess reagiert schliessen
+pkill name                      # freundlich beenden
+pkill -9 name                   # wenn es gar nicht mehr reagiert
+kill 1234                       # über die Nummer (PID) aus ps oder top
+
+[Systeminfo und Ubuntu-Version]
+keywords = system version ubuntu info welche distro kernel release
+lsb_release -a
+uname -r                        # Kernel-Version
+hostnamectl
+
+[Hardware anzeigen]
+keywords = hardware cpu prozessor grafikkarte gpu usb geraete
+lscpu                           # Prozessor
+lspci | grep -i vga             # Grafikkarte
+lsusb                           # USB-Geräte
+
+[Laufwerke und USB-Sticks]
+keywords = usb stick laufwerk festplatte festplatten partition mount einhaengen auswerfen lsblk
+lsblk                           # alle Laufwerke und Partitionen
+udisksctl mount -b /dev/sdb1    # einhängen (Name aus lsblk)
+udisksctl unmount -b /dev/sdb1  # sicher auswerfen
+
+[Neustarten oder herunterfahren]
+keywords = neustart neustarten herunterfahren ausschalten reboot shutdown aus
+reboot
+shutdown now
+systemctl suspend               # Bereitschaft
+
+[Dienste verwalten]
+keywords = dienst dienste service systemctl starten stoppen status hintergrund daemon
+systemctl status name
+sudo systemctl restart name
+sudo systemctl enable --now name   # starten und beim Hochfahren automatisch
+
+[Systemprotokoll und Fehler ansehen]
+keywords = log logs protokoll fehler journal journalctl boot absturz
+journalctl -b -p err            # Fehler seit dem letzten Start
+journalctl -u name              # Protokoll eines Dienstes
+journalctl -f                   # live mitlesen (Strg+C beendet)
+
+[Logdatei live verfolgen]
+keywords = log live verfolgen beobachten mitlesen tail follow
+tail -f datei.log               # Strg+C beendet
+
+[Wie lange läuft der Rechner schon?]
+keywords = uptime laufzeit lange
+uptime -p
+
+[Datum und Uhrzeit]
+keywords = datum uhrzeit zeit date kalender heute
+date
+date +%F                        # nur das Datum, z. B. 2026-11-29
+
+[Messen, wie lange ein Befehl dauert]
+keywords = dauer messen zeit time lange braucht
+time sleep 2
+
+# --- Network --------------------------------------------------------------
+
+[IP-Adresse anzeigen]
+keywords = ip adresse netzwerk lokal ipconfig ifconfig
+ip -br a                        # alle Adressen, kurz
+hostname -I                     # nur die lokalen IPs
+
+[Internetverbindung testen]
+keywords = internet verbindung ping erreichbar online testen netz
+ping -c 4 9.9.9.9               # kommt man überhaupt raus?
+ping -c 4 ubuntu.com            # funktioniert auch die Namensauflösung?
+
+[WLAN im Terminal]
+keywords = wlan wifi netzwerk verbinden nmcli drahtlos
+nmcli device wifi list
+nmcli device wifi connect MeinWLAN --ask
+
+[Datei herunterladen]
+keywords = herunterladen download datei url wget curl laden
+wget https://example.com/datei.zip
+curl -LO https://example.com/datei.zip
+
+[Offene Ports anzeigen]
+keywords = port ports offen lauscht listen netstat ss
+ss -tulpn
+
+[Per SSH verbinden]
+keywords = ssh verbinden remote server fernzugriff schluessel key
+ssh benutzer@server
+ssh-keygen -t ed25519           # eigenen Schlüssel erzeugen
+ssh-copy-id benutzer@server     # Schlüssel auf den Server, dann ohne Passwort
+
+[Dateien auf einen anderen Rechner kopieren]
+keywords = scp rsync kopieren server uebertragen remote senden
+scp datei.txt benutzer@server:~/
+rsync -av ordner/ benutzer@server:~/ordner/
+
+# --- Users --------------------------------------------------------------
+
+[Wer bin ich? (Benutzer und Gruppen)]
+keywords = benutzer user name whoami gruppen gruppe
+whoami
+groups
+
+[Passwort ändern]
+keywords = passwort aendern password passwd kennwort
+passwd
+
+# --- The shell itself ------------------------------------------------------
+
+[Hilfe zu einem Befehl]
+keywords = hilfe help anleitung handbuch man erklaerung bedeutung optionen
+befehl --help                   # Kurzhilfe
+man befehl                      # Handbuch (q beendet, / sucht)
+apropos stichwort               # Handbücher nach einem Thema durchsuchen
+
+[Frühere Befehle wiederfinden]
+keywords = verlauf history frueher wiederholen letzte letzten suchen alte
+history | grep ssh
+hint = Strg+R und dann tippen durchsucht den Verlauf live. Pfeil hoch blättert zurück.
+
+[Ausgabe in eine Datei speichern]
+keywords = ausgabe speichern datei umleiten schreiben redirect output
+ls -l > liste.txt               # überschreibt die Datei
+ls -l >> liste.txt              # hängt an
+ls -l | tee liste.txt           # anzeigen und gleichzeitig speichern
+
+[Mehrere Befehle nacheinander]
+keywords = hintereinander nacheinander verketten mehrere befehle danach
+sudo apt update && sudo apt upgrade   # zweiter nur, wenn der erste klappt
+befehl1 ; befehl2               # zweiter auf jeden Fall
+
+[Eigene Abkürzung (Alias) anlegen]
+keywords = alias abkuerzung kuerzel eigener befehl shortcut
+alias ll='ls -la'               # gilt nur für dieses Fenster
+echo "alias ll='ls -la'" >> ~/.bashrc   # dauerhaft
+
+[Umgebungsvariablen und PATH]
+keywords = variable variablen umgebungsvariable path env export
+echo $PATH
+export NAME=wert
+env                             # alle anzeigen
+
+[Programm im Hintergrund laufen lassen]
+keywords = hintergrund background parallel weiterlaufen fg bg jobs angehalten
+firefox &                       # startet, Terminal bleibt frei
+jobs                            # was läuft im Hintergrund?
+fg                              # zurück in den Vordergrund
+hint = Strg+Z hält ein Programm an, `bg` lässt es im Hintergrund weiterlaufen.
+
+[Terminal leeren]
+keywords = leeren clear sauber bildschirm cls aufraeumen
+clear                           # oder einfach Strg+L
+
+[Kopieren und Einfügen im Terminal]
+keywords = kopieren einfuegen copy paste zwischenablage strg
+hint = Im Terminal: Strg+Umschalt+C kopiert, Strg+Umschalt+V fügt ein.
+hint = Strg+C allein bricht dagegen das laufende Programm ab.
+
+# --- Git -------------------------------------------------------------------
+
+[Git: die wichtigsten Befehle]
+keywords = git versionsverwaltung repository repo commit
+git status                      # was hat sich geändert?
+git add datei                   # Änderung vormerken
+git commit -m "Was ich gemacht habe"
+git log --oneline               # Verlauf

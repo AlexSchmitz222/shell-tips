@@ -1,0 +1,66 @@
+# Simple rules for hints after a failed command.
+#
+# Format:
+#   [Rule name]
+#   command = regular expression matching the command
+#   status  = 127             (optional: only for these exit codes, comma-separated)
+#   hint    = the hint shown to the user, `like this` highlights a command
+#
+# Exit code 127 means "command not found".
+# Smarter checks (that e.g. look whether a file exists) live in shell_tips.py (check_...).
+# Own rules go to ~/.config/shell-tips/errors.txt (same format).
+
+[cd.. ohne Leerzeichen]
+command = ^cd\.\.
+status = 127
+hint = Zwischen `cd` und `..` gehört ein Leerzeichen: `cd ..`
+
+[Windows: cls]
+command = ^cls\b
+status = 127
+hint = Unter Linux heißt das `clear` – oder einfach Strg+L.
+
+[Windows: ipconfig / alt: ifconfig]
+command = ^(ipconfig|ifconfig)\b
+status = 127
+hint = Die IP-Adressen zeigt `ip -br a` (oder `hostname -I`).
+
+[Windows: copy, move, del, ren, md]
+command = ^(copy|move|del|ren|md)\b
+status = 127
+hint = Unter Linux: `cp` (kopieren), `mv` (verschieben/umbenennen), `rm` (löschen), `mkdir` (Ordner anlegen).
+
+[Windows: tasklist / taskkill]
+command = ^(tasklist|taskkill)\b
+status = 127
+hint = Unter Linux: `ps aux` bzw. `top` zeigt Prozesse, `pkill name` beendet einen.
+
+[Windows: where]
+command = ^where\b
+status = 127
+hint = Unter Linux heißt das `which programm` (oder `type programm`).
+
+[Windows: netstat]
+command = ^netstat\b
+status = 127
+hint = Offene Ports und Verbindungen zeigt `ss -tulpn`.
+
+[Mac: open]
+command = ^open\b
+status = 127
+hint = Unter Linux öffnest du Dateien mit `xdg-open datei`.
+
+[Mac: brew]
+command = ^brew\b
+status = 127
+hint = Unter Ubuntu installierst du Programme mit `sudo apt install name` (Suchen: `apt search name`).
+
+[python statt python3]
+command = ^python\b
+status = 127
+hint = Unter Ubuntu heißt es `python3`.
+
+[pip fehlt]
+command = ^pip3?\b
+status = 127
+hint = pip ist nicht installiert. Meist willst du aber gar kein pip, sondern `? python pip` – da steht, wie es unter Ubuntu richtig geht.
