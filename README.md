@@ -87,3 +87,7 @@ python3 -m unittest discover tests
 
 - **Befehl erklären:** halb getippte Zeile + Strg+Leertaste → Erklärung der Optionen
 - **Gewohnheiten:** dezente Hinweise wie „`cat x | grep y` geht kürzer: `grep y x`“
+
+## Lizenz
+
+GPL-2.0-or-later, siehe [LICENSE](LICENSE).
