@@ -6,6 +6,7 @@
 # Provides:
 #     ? zip entpacken      – look up how to do something, offline
 #     shell-tips off / on – disable/enable hints after errors (this window only)
+#     shell-tips greeting off / on – the one-line note in new terminals (permanent)
 #     automatically        – a hint after a failed command, if shell-tips knows one
 
 # Only in interactive shells.
@@ -59,10 +60,40 @@ __shell_tips_ask() {
 }
 alias '?'='set -f; __shell_tips_ask'
 
+# A file in ~/.config/shell-tips switches the note in new terminals off.
+__shell_tips_no_greeting="${XDG_CONFIG_HOME:-$HOME/.config}/shell-tips/no-greeting"
+
+__shell_tips_greeting() {
+    case $1 in
+        off)
+            mkdir -p "$(dirname "$__shell_tips_no_greeting")" && touch "$__shell_tips_no_greeting" &&
+                echo "shell-tips: Neue Terminals starten ab jetzt ohne Hinweis (shell-tips greeting on schaltet ihn wieder ein)."
+            ;;
+        on)
+            rm -f "$__shell_tips_no_greeting" &&
+                echo "shell-tips: Neue Terminals zeigen wieder kurz an, dass shell-tips läuft."
+            ;;
+        *) echo "Benutzung: shell-tips greeting off   bzw.   shell-tips greeting on" ;;
+    esac
+}
+
 shell-tips() {
     case $1 in
         off) SHELL_TIPS_OFF=1; echo "shell-tips: Hinweise nach Fehlern sind aus (shell-tips on schaltet sie wieder ein)." ;;
         on)  unset SHELL_TIPS_OFF; echo "shell-tips: Hinweise nach Fehlern sind an." ;;
+        greeting) __shell_tips_greeting "$2" ;;
         *)   python3 "$SHELL_TIPS_DIR/shell-tips.py" "$@" ;;
     esac
 }
+
+# One line when a new terminal opens, so you know shell-tips is there.
+# Only once per terminal window (the exported variable is inherited by
+# shells started inside it), only on a real terminal, and not if switched off.
+if [[ -z ${__SHELL_TIPS_GREETED:-} && -t 1 && ! -e $__shell_tips_no_greeting ]]; then
+    export __SHELL_TIPS_GREETED=1
+    if [[ -z ${NO_COLOR:-} ]]; then
+        printf '\e[1;33m💡 shell-tips läuft\e[0m – nachschlagen: \e[36m? zip entpacken\e[0m · Hilfe: \e[36mshell-tips help\e[0m\n'
+    else
+        printf '💡 shell-tips läuft – nachschlagen: ? zip entpacken · Hilfe: shell-tips help\n'
+    fi
+fi

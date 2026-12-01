@@ -38,7 +38,7 @@ Es führt nie selbst etwas aus.
 Aus der Release-ZIP (empfohlen):
 
 ```bash
-unzip releases/shell-tips-v1.0.0.zip -d /tmp
+unzip releases/shell-tips-v1.1.0.zip -d /tmp
 bash /tmp/shell-tips/install.sh
 ```
 
@@ -61,6 +61,18 @@ Ein Update ist dasselbe wie die Installation: neue ZIP entpacken, `install.sh` a
 | `shell-tips stichworte` | dasselbe                                             |
 | `shell-tips off` / `on` | Hinweise nach Fehlern für dieses Fenster ab/an       |
 | `shell-tips help`  | Hilfe und wo eigene Einträge hingehören              |
+| `shell-tips greeting off` / `on` | Hinweis beim Öffnen eines Terminals dauerhaft ab/an |
+
+Beim Öffnen eines neuen Terminals erinnert eine Zeile daran, dass shell-tips läuft:
+
+```
+💡 shell-tips läuft – nachschlagen: ? zip entpacken · Hilfe: shell-tips help
+```
+
+Sie erscheint einmal pro Fenster (nicht noch mal in einer `bash` darin).
+`shell-tips greeting off` legt dafür die Datei `~/.config/shell-tips/no-greeting` an.
+Wer nicht mehr weiter weiß: `?` allein oder `? shell-tips` zeigen, wo die Hilfe ist.
+`shell-tips help` listet alle Befehle und Schalter auf.
 
 ## Selbst erweitern
 

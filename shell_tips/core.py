@@ -673,33 +673,63 @@ def format_entry(s: Style, e: Entry) -> str:
     return "\n".join(out)
 
 
+def clean_query(query: str) -> str:
+    """'' for a query without any words, e.g. '? ?' – that is shown like a bare '?'."""
+    return query.strip() if normalize(query) else ""
+
+
 def format_search(s: Style, query: str, found: list[Entry]) -> str:
     if not query:
-        return "Frag einfach drauflos, z. B.:  ? zip entpacken   ? speicherplatz   ? programm installieren"
+        return "\n".join([
+            "Frag einfach drauflos, z. B.:  " + s("36", "? zip entpacken") + "   "
+            + s("36", "? speicherplatz") + "   " + s("36", "? programm installieren"),
+            "Was shell-tips sonst noch kann: " + s("36", "shell-tips help"),
+        ])
     if not found:
         return "\n".join([
             f"Zu „{query}“ kenne ich noch nichts. Versuch andere Wörter, oder:",
             "    " + s("36", "apropos stichwort") + "   " + s("2", "durchsucht die (englischen) Handbuchseiten"),
-            "    " + s("36", "shell-tips help") + "     " + s("2", "eigene Einträge hinzufügen"),
+            "    " + s("36", "shell-tips help") + "     " + s("2", "Hilfe zu shell-tips und eigene Einträge"),
         ])
     return "\n\n".join(format_entry(s, e) for e in found)
 
 
-def format_help(s: Style, data_dir: str, own_dir: str, version: str) -> str:
-    return f"""{s("1", "shell-tips")} {version} – kleine Hinweise für die bash, komplett offline
+def format_help(s: Style, program_dir: str, own_dir: str, version: str) -> str:
+    def row(command: str, text: str) -> str:
+        return "  " + s("36", command.ljust(34)) + text
 
-  {s("36", "? zip entpacken")}       nachschlagen, wie etwas geht
-  {s("36", "shell-tips off")} / {s("36", "shell-tips on")}     Hinweise nach Fehlern ab-/anschalten (für dieses Fenster)
-  {s("36", "shell-tips help")}       diese Hilfe
+    def title(text: str) -> str:
+        return "\n" + s("1", text)
 
-Nach einem fehlgeschlagenen Befehl meldet sich shell-tips von selbst, wenn es etwas weiß.
-
-{s("1", "Eigene Einträge")}
-  Leg Dateien im selben Format wie in {data_dir} an:
-    {own_dir}/tasks.txt    (für ?)
-    {own_dir}/errors.txt   (für Hinweise nach Fehlern)
-
-  Beispiel für tasks.txt:
-    [Bilder verkleinern]
-    keywords = bild foto verkleinern groesse resize
-    convert bild.jpg -resize 50% klein.jpg   # braucht: sudo apt install imagemagick"""
+    return "\n".join([
+        f"{s('1', 'shell-tips')} {version} – kleine Hinweise für die bash, komplett offline",
+        title("Nachschlagen"),
+        row("? stichworte", "nachschlagen, wie etwas geht, z. B. ? zip entpacken"),
+        row("shell-tips stichworte", "dasselbe"),
+        row("shell-tips search stichworte", "dasselbe (ausführlich geschrieben)"),
+        title("Hinweise nach Fehlern"),
+        "  Nach einem fehlgeschlagenen Befehl meldet sich shell-tips von selbst, wenn es etwas weiß.",
+        row("shell-tips off", "Hinweise ausschalten (nur dieses Fenster)"),
+        row("shell-tips on", "wieder einschalten"),
+        row('shell-tips check --status N -- "befehl"', ""),
+        row("", "Hinweis zu einem Befehl mit Exit-Code N holen"),
+        row("", "(macht shell-tips sonst selbst, praktisch zum Ausprobieren)"),
+        title("Einstellungen"),
+        row("shell-tips greeting off", "kein Hinweis mehr beim Öffnen eines Terminals (dauerhaft)"),
+        row("shell-tips greeting on", "Hinweis wieder anzeigen"),
+        row("NO_COLOR=1", "Umgebungsvariable: Ausgabe ohne Farben"),
+        title("Hilfe"),
+        row("shell-tips help", "diese Hilfe (auch: shell-tips, -h, --help)"),
+        title("Eigene Einträge"),
+        f"  Leg Dateien im selben Format wie in {program_dir}/data an:",
+        f"    {own_dir}/tasks.txt    (für ?)",
+        f"    {own_dir}/errors.txt   (für Hinweise nach Fehlern)",
+        "",
+        "  Beispiel für tasks.txt:",
+        "    [Bilder verkleinern]",
+        "    keywords = bild foto verkleinern groesse resize",
+        "    convert bild.jpg -resize 50% klein.jpg   # braucht: sudo apt install imagemagick",
+        title("Entfernen"),
+        row(quote(program_dir + "/install.sh") + " --uninstall", ""),
+        row("", "nimmt shell-tips aus ~/.bashrc und löscht das Programm"),
+    ])

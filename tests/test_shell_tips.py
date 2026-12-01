@@ -91,6 +91,37 @@ class Search(unittest.TestCase):
         self.assertIsNone(self.first("xyzzy blubb"))
         self.assertIsNone(self.first("wie kann ich"))
 
+    def test_help_about_shell_tips_is_findable(self):
+        own = "shell-tips: Hilfe zu diesem Helfer"
+        for query in ("shell-tips", "was kann shell-tips", "tipps"):
+            with self.subTest(query=query):
+                self.assertEqual(self.first(query), own)
+        titles = [e.title for e in core.search("hilfe", self.entries)]
+        self.assertIn(own, titles)
+        self.assertIn("Hilfe zu einem Befehl", titles)
+        self.assertNotIn(own, [e.title for e in core.search("computer ausschalten", self.entries)])
+
+
+class SearchText(unittest.TestCase):
+    s = core.Style(color=False)
+
+    def test_bare_question_mark_points_to_help(self):
+        for raw in ("", "  ", "?", "? ?"):
+            with self.subTest(raw=raw):
+                self.assertEqual(core.clean_query(raw), "")
+        self.assertIn("shell-tips help", core.format_search(self.s, "", []))
+
+    def test_help_lists_every_command(self):
+        text = core.format_help(self.s, "/opt/st", "/home/u/.config/shell-tips", "9")
+        for command in ("? stichworte", "shell-tips search", "shell-tips off", "shell-tips on",
+                        "shell-tips check --status", "shell-tips greeting off", "shell-tips greeting on",
+                        "NO_COLOR", "shell-tips help", "--help", "/opt/st/install.sh --uninstall"):
+            with self.subTest(command=command):
+                self.assertIn(command, text)
+
+    def test_nothing_found_points_to_help(self):
+        self.assertIn("Hilfe zu shell-tips", core.format_search(self.s, "xyzzy", []))
+
 
 class FakeSystem:
     """In-memory System: dirs and files as sets of paths, everything relative to /home/u."""

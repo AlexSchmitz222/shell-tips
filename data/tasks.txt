@@ -352,6 +352,13 @@ passwd
 
 # --- The shell itself ------------------------------------------------------
 
+[shell-tips: Hilfe zu diesem Helfer]
+keywords = shell tips shelltips hilfe help tipp tipps hinweise helfer begruessung
+shell-tips help                 # alles, was shell-tips kann
+? stichworte                    # nachschlagen, wie etwas geht
+shell-tips off                  # Hinweise nach Fehlern aus (nur dieses Fenster)
+shell-tips greeting off         # kein Hinweis mehr beim Öffnen eines Terminals
+
 [Hilfe zu einem Befehl]
 keywords = hilfe help anleitung handbuch man erklaerung bedeutung optionen
 befehl --help                   # Kurzhilfe

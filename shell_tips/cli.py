@@ -25,7 +25,7 @@ def data_dirs() -> list[Path]:
 
 
 def cmd_search(args: list[str], style: core.Style) -> int:
-    query = " ".join(args).strip()
+    query = core.clean_query(" ".join(args))
     found = core.search(query, load_entries("tasks.txt", data_dirs(), warn)) if query else []
     print(core.format_search(style, query, found))
     return 1 if query and not found else 0
@@ -48,7 +48,7 @@ def cmd_check(args: list[str], style: core.Style) -> int:
 
 
 def cmd_help(style: core.Style) -> int:
-    print(core.format_help(style, str(PROGRAM_DIR / "data"), str(own_data_dir()), read_version(PROGRAM_DIR)))
+    print(core.format_help(style, str(PROGRAM_DIR), str(own_data_dir()), read_version(PROGRAM_DIR)))
     return 0
 
 
