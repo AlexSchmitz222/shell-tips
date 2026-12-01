@@ -45,6 +45,37 @@ Fehlt eine deutsche Seite, nimmt shell-tips die englische und sagt das dazu. Fin
 passende Anleitung, schlägt es Befehle aus den deutschen Kurzbeschreibungen der Handbuchseiten vor
 (wie `apropos`, aber auf Deutsch).
 
+**Befehle und Schalter wählen mit Strg+Leertaste**, direkt beim Tippen:
+
+```
+ tar – ein Archivierungswerkzeug
+ Suchen: kompr█                                              13 Treffer
+ ──────────────────────────────────────────────────────────────────────
+   -j, --bzip2                     filtert das Archiv mit bzip2(1).
+   -J, --xz                        filtert das Archiv mit xz(1).
+ ✓ -z, --gzip, --gunzip, --ungzip  filtert das Archiv mit gzip(1).
+ ──────────────────────────────────────────────────────────────────────
+  filtert das Archiv mit gzip(1).
+ ──────────────────────────────────────────────────────────────────────
+ Zeile: tar -x -z
+ ↑↓ wählen · Enter übernehmen · Tab ganze Erklärung · Esc fertig · Strg+C abbrechen
+```
+
+Was die Liste zeigt, hängt davon ab, was schon in der Zeile steht:
+
+- **leere Zeile oder halbes erstes Wort:** passende Befehle und fertige Beispiele aus der
+  Wissensbasis. Tipp „entpacken“, und `unzip datei.zip` oder `tar -xf archiv.tar.gz` stehen oben.
+  Ein Beispiel übernimmt die ganze Zeile. Ein Befehl kommt in die Zeile, danach geht es mit
+  seinen Schaltern weiter.
+- **ein Befehl steht schon da:** seine Schalter aus der Handbuchseite. Schon getippte sind mit ✓
+  markiert. Braucht ein Schalter einen Wert (`-f ARCHIV`), wird danach gefragt.
+
+Mit Esc landet die Zeile wieder in der Eingabe, **ausgeführt wird nichts**. Du ergänzt, was
+fehlt, und drückst selbst Enter. Strg+C bricht ab und lässt die Zeile, wie sie war.
+
+Vorschläge, die schon *während* des Tippens unter der Zeile erscheinen (wie in der fish-Shell),
+kann bash von sich aus nicht. Deshalb gibt es sie auf Abruf mit Strg+Leertaste.
+
 **Hinweise nach Fehlern**, ganz von selbst:
 
 ```
@@ -66,7 +97,7 @@ Es führt nie selbst etwas aus (zum Erklären liest es nur die Handbuchseite, es
 Aus der Release-ZIP (empfohlen):
 
 ```bash
-unzip releases/shell-tips-v1.2.0.zip -d /tmp
+unzip releases/shell-tips-v1.3.0.zip -d /tmp
 bash /tmp/shell-tips/install.sh
 ```
 
@@ -87,6 +118,7 @@ Ein Update ist dasselbe wie die Installation: neue ZIP entpacken, `install.sh` a
 |------------------------|------------------------------------------------------|
 | `? stichworte`         | nachschlagen                                         |
 | `? befehl`, `? befehl -x …` | Befehl bzw. benutzte Schalter erklären          |
+| Strg+Leertaste         | passende Befehle bzw. Schalter suchen und in die Zeile übernehmen |
 | `shell-tips stichworte` | dasselbe                                             |
 | `shell-tips off` / `on` | Hinweise nach Fehlern für dieses Fenster ab/an       |
 | `shell-tips help`  | Hilfe und wo eigene Einträge hingehören              |
@@ -135,6 +167,7 @@ Aufs System schaut sie nur über das übergebene `system`-Objekt (siehe unten).
 | [shell-tips.bash](shell-tips.bash) | Anbindung an die bash: Hook, `?`-Alias, `shell-tips`-Funktion |
 | [shell-tips.py](shell-tips.py) | Startpunkt, den die bash aufruft |
 | [shell_tips/cli.py](shell_tips/cli.py) | Kommandozeile: liest Argumente, verbindet Adapter und Kern, gibt aus |
+| [shell_tips/picker.py](shell_tips/picker.py) | Auswahl-Oberfläche für Strg+Leertaste (curses): nur Zeichnen und Tasten, die Entscheidungen trifft der Kern |
 | [shell_tips/core.py](shell_tips/core.py) | die eigentliche Logik: Suche, Zerlegen der Befehlszeile, Prüfungen, Textausgabe. Rein, ohne Zugriff aufs System |
 | [shell_tips/system.py](shell_tips/system.py) | dünner Adapter fürs System: Dateisystem, `apt-cache`, `man`, `apropos`, `less`, Umgebung, Datendateien |
 
@@ -156,7 +189,6 @@ bestehende Release-ZIPs werden nicht überschrieben.
 
 ## Ideen für später
 
-- **Befehl erklären per Tastenkürzel:** halb getippte Zeile + Strg+Leertaste → Erklärung der Schalter (die Erklärung selbst gibt es schon: `? befehl -x`)
 - **Gewohnheiten:** dezente Hinweise wie „`cat x | grep y` geht kürzer: `grep y x`“
 
 ## Lizenz

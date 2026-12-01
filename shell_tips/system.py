@@ -101,6 +101,28 @@ class LocalSystem:
         return r.stdout
 
 
+def path_commands() -> set[str]:
+    """Names of all programs in PATH."""
+    names: set[str] = set()
+    for d in os.environ.get("PATH", "").split(":"):
+        try:
+            names.update(n for n in os.listdir(d) if os.access(os.path.join(d, n), os.X_OK))
+        except OSError:
+            pass
+    return names
+
+
+def all_commands_apropos() -> str:
+    """`apropos` output for every command page (sections 1 and 8), German descriptions preferred."""
+    if not shutil.which("apropos"):
+        return ""
+    try:
+        return subprocess.run(["apropos", "-L", "de", "-l", "-s", "1:8", "."],
+                              capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
 def terminal_width() -> int:
     return min(shutil.get_terminal_size((100, 24)).columns, 120)
 

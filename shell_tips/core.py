@@ -736,6 +736,8 @@ def format_help(s: Style, program_dir: str, own_dir: str, version: str) -> str:
         row("? stichworte", "nachschlagen, wie etwas geht, z. B. ? zip entpacken"),
         row("? befehl", "Befehl erklären, mit allen Schaltern, z. B. ? tar"),
         row("? befehl -schalter …", "nur die benutzten Schalter erklären, z. B. ? tar -xzf a.tar.gz"),
+        row("Strg+Leertaste", "beim Tippen: passende Befehle bzw. Schalter durchsuchen und in die"),
+        row("", "Zeile übernehmen (wird nicht ausgeführt; Esc fertig, Strg+C abbrechen)"),
         row("shell-tips stichworte", "dasselbe wie ?"),
         row("shell-tips search stichworte", "dasselbe (ausführlich geschrieben)"),
         "  Erklärungen kommen aus den deutschen Handbuchseiten (Paket manpages-de), sonst den englischen.",
@@ -1063,7 +1065,7 @@ def _cut(text: str, room: int) -> str:
 
 def format_manpage(s: Style, page: ManPage, used: list[Used] | None, related: list[Entry],
                    width: int, german_installed: bool) -> str:
-    out = [s("1", f"▸ {page.title}") + (f" – {page.summary}" if page.summary else "")]
+    out = [s("1;33", f"▸ {page.title}") + (f" – {page.summary}" if page.summary else "")]
     if page.synopsis:
         out.append("    " + s("2", _cut(page.synopsis, width - 4)))
     if not page.german:
@@ -1096,7 +1098,7 @@ def format_manpage(s: Style, page: ManPage, used: list[Used] | None, related: li
             if o.group != group:
                 group = o.group
                 out.append("")
-                out.append("  " + s("1", group or "Schalter"))
+                out.append("  " + s("1;35", group or "Schalter"))
             short = o.short() or "(keine Beschreibung)"
             if len(o.tag) <= col:
                 out.append("    " + s("36", o.tag.ljust(col)) + "   " + _cut(short, width - col - 7))
@@ -1110,7 +1112,8 @@ def format_manpage(s: Style, page: ManPage, used: list[Used] | None, related: li
     if related:
         out.append(s("1", "Anleitungen dazu: ") + "   ".join(s("36", "? " + e.title) for e in related))
     out.append(s("2", f"Ganze Handbuchseite: {man_command(page)}   ·   "
-                      f"einzelne Schalter erklären: ? {page.title} -x …"))
+                      f"einzelne Schalter erklären: ? {page.title} -x …   ·   ") + s("36", "Strg+Leertaste")
+               + s("2", ": Schalter durchsuchen und übernehmen"))
     return "\n".join(out)
 
 
@@ -1143,3 +1146,148 @@ def answer(s: Style, query: str, tasks: list[Entry], system: System, width: int)
         words = apropos_words(query)
         suggestions = parse_apropos(system.apropos(words) or "", words, limit=6) if words else []
     return format_search(s, query, found, suggestions, width), 0 if found or suggestions else 1
+
+
+# ---------------------------------------------------------------------------
+# Picker (Ctrl+Space): choose commands and switches for the line being typed.
+#
+# Everything the picker decides lives here; picker.py only draws and reads keys.
+#   line empty / first word being typed  -> commands and examples from tasks.txt
+#   a command is there                   -> the switches from its man page
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Item:
+    label: str  # left column: "-z, --gzip" / "unzip datei.zip" / "tar"
+    text: str  # short description
+    kind: str  # "option", "command" or "example"
+    detail: list[str] = field(default_factory=list)  # paragraphs shown below the list
+    option: Option | None = None
+    label_words: frozenset[str] = frozenset()
+    text_words: frozenset[str] = frozenset()  # short text + group/title/keywords
+    detail_words: frozenset[str] = frozenset()  # the long explanation
+
+
+def _stems(text: str) -> frozenset[str]:
+    return frozenset(stem(w) for w in normalize(text))
+
+
+def _make_item(label: str, text: str, kind: str, detail: list[str], extra: str = "",
+               option: Option | None = None) -> Item:
+    return Item(label, text, kind, detail, option, frozenset(normalize(label)),
+                _stems(text + " " + extra), _stems(" ".join(detail)))
+
+
+def option_items(page: ManPage) -> list[Item]:
+    return [_make_item(o.tag, o.short(), "option",
+                       o.paragraphs + ([f"Gruppe: {o.group}"] if o.group else []), o.group, o)
+            for o in page.options]
+
+
+def command_items(tasks: list[Entry], commands: list[Suggestion]) -> list[Item]:
+    """Examples from tasks.txt first (they are complete lines), then every command."""
+    items = []
+    for e in tasks:
+        for command, explanation in e.commands:
+            detail = [e.title + (f": {explanation}" if explanation else "")]
+            if e.values.get("hint"):
+                detail += e.values["hint"].replace("`", "").split("\n")
+            items.append(_make_item(command, explanation or e.title, "example", detail,
+                                    e.title + " " + e.values.get("keywords", "")))
+    for c in commands:
+        items.append(_make_item(c.name, c.summary, "command", [c.summary]))
+    return items
+
+
+def _item_score(item: Item, word: str) -> int:
+    """Name before short text/group before the long explanation."""
+    s = stem(word)
+    if item.kind == "command" and item.label.startswith(word):
+        return 12  # "unz" -> the command unzip before examples using it
+    if word in item.label_words:
+        return 10
+    if any(w.startswith(word) for w in item.label_words):
+        return 8
+    if s in item.text_words:
+        return 6
+    if any(w.startswith(s) for w in item.text_words):
+        return 5
+    if s in item.detail_words:
+        return 3
+    if any(w.startswith(s) for w in item.detail_words):
+        return 2
+    if len(word) >= 5 and any(word_score(s, {w}) >= 1 for w in item.text_words):
+        return 1  # typo
+    return 0
+
+
+def filter_items(items: list[Item], query: str) -> list[Item]:
+    """Every word of the query must match somewhere; best matches first, else original order."""
+    words = normalize(query)
+    if not words:
+        return list(items)
+    scored = []
+    for i, item in enumerate(items):
+        scores = [_item_score(item, w) for w in words]
+        if all(scores):
+            scored.append((-sum(scores), i, item))
+    scored.sort(key=lambda t: (t[0], t[1]))
+    return [item for _, _, item in scored]
+
+
+@dataclass
+class LineContext:
+    mode: str  # "commands" or "options"
+    word: str = ""  # commands: the half typed word before the cursor
+    part: Part | None = None  # options: the command the cursor is in
+
+
+def line_context(line: str, point: int) -> LineContext:
+    before = line[:point]
+    if not before.strip() or re.search(r"(\|\|?|&&?|;|\(|\bsudo)\s*$", before):
+        return LineContext("commands")
+    parts = split_line(before)
+    if not parts:
+        return LineContext("commands")
+    last = parts[-1]
+    if len(last.words) == 1 and not before[-1].isspace():
+        return LineContext("commands", word=last.words[0])
+    return LineContext("options", part=last)
+
+
+def replace_word(line: str, point: int, word: str, new: str) -> tuple[str, int]:
+    """Replace the half typed word before the cursor."""
+    before = line[:point]
+    if word and before.endswith(word):
+        before = before[: -len(word)]
+    before += new
+    return before + line[point:], len(before)
+
+
+def insert_at(line: str, point: int, text: str) -> tuple[str, int]:
+    """Insert text at the cursor, separated by single spaces; the cursor ends up after it."""
+    before, after = line[:point], line[point:].lstrip(" ")
+    if before and not before[-1].isspace():
+        before += " "
+    before += text + " "
+    return before + after, len(before)
+
+
+def option_text(item: Item, value: str = "") -> str:
+    """What gets inserted for an option: '-f datei.tar', '--file=x', or just '-z'."""
+    flag = next((f for f in item.option.flags if not f.startswith("--")), item.option.flags[0])
+    if not value:
+        return flag
+    if flag.startswith("--"):
+        return f"{flag}={quote(value)}"
+    return f"{flag} {quote(value)}"
+
+
+def present_flags(page: ManPage, part: Part, covered: int) -> set[str]:
+    """Flags of options already on the line (marked with ✓ in the picker)."""
+    flags: set[str] = set()
+    for u in explain_args(page, part.words[covered:], part.name):
+        if u.option:
+            flags.update(u.option.flags)
+    return flags

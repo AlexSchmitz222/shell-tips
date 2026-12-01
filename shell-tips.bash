@@ -7,6 +7,7 @@
 #     ? zip entpacken      – look up how to do something, offline
 #     shell-tips off / on – disable/enable hints after errors (this window only)
 #     shell-tips greeting off / on – the one-line note in new terminals (permanent)
+#     Ctrl+Space           – pick commands and switches for the line you are typing
 #     automatically        – a hint after a failed command, if shell-tips knows one
 
 # Only in interactive shells.
@@ -60,6 +61,19 @@ __shell_tips_ask() {
 }
 alias '?'='set -f; __shell_tips_ask'
 
+# Ctrl+Space: pick commands and switches for the line being typed (a curses list).
+# The picker gets the line and cursor, and gives the new ones back on fd 3 –
+# its screen goes straight to the terminal. Nothing is executed.
+__shell_tips_pick() {
+    local out
+    out=$(python3 "$SHELL_TIPS_DIR/shell-tips.py" pick --point "$READLINE_POINT" -- "$READLINE_LINE" 3>&1 1>/dev/tty) || return 0
+    [[ $out == *$'\n'* ]] || return 0
+    READLINE_POINT=${out%%$'\n'*}
+    READLINE_LINE=${out#*$'\n'}
+}
+# Ctrl+Space sends the same as Ctrl+@ (bash default there: set-mark, rarely used).
+bind -x '"\C-@": __shell_tips_pick' 2> /dev/null
+
 # A file in ~/.config/shell-tips switches the note in new terminals off.
 __shell_tips_no_greeting="${XDG_CONFIG_HOME:-$HOME/.config}/shell-tips/no-greeting"
 
@@ -92,8 +106,8 @@ shell-tips() {
 if [[ -z ${__SHELL_TIPS_GREETED:-} && -t 1 && ! -e $__shell_tips_no_greeting ]]; then
     export __SHELL_TIPS_GREETED=1
     if [[ -z ${NO_COLOR:-} ]]; then
-        printf '\e[1;33m💡 shell-tips läuft\e[0m – nachschlagen: \e[36m? zip entpacken\e[0m · Hilfe: \e[36mshell-tips help\e[0m\n'
+        printf '\e[1;33m💡 shell-tips läuft\e[0m – \e[36m? zip entpacken\e[0m · \e[36mStrg+Leertaste\e[0m: Befehle & Schalter wählen · \e[36mshell-tips help\e[0m\n'
     else
-        printf '💡 shell-tips läuft – nachschlagen: ? zip entpacken · Hilfe: shell-tips help\n'
+        printf '💡 shell-tips läuft – ? zip entpacken · Strg+Leertaste: Befehle & Schalter wählen · shell-tips help\n'
     fi
 fi

@@ -446,6 +446,52 @@ class Answer(unittest.TestCase):
         self.assertEqual(code, 1)
 
 
+class Picker(unittest.TestCase):
+    tar = core.parse_manpage(TAR_PAGE, "tar", True)
+
+    def test_line_context(self):
+        self.assertEqual(core.line_context("", 0).mode, "commands")
+        self.assertEqual(core.line_context("ent", 3).word, "ent")
+        self.assertEqual(core.line_context("ls -l | gr", 10).word, "gr")
+        self.assertEqual(core.line_context("ls -l | ", 8).mode, "commands")
+        self.assertEqual(core.line_context("sudo ", 5).mode, "commands")
+        ctx = core.line_context("tar -x ", 7)
+        self.assertEqual((ctx.mode, ctx.part.name), ("options", "tar"))
+        self.assertEqual(core.line_context("tar -x datei", 4).part.words, ["tar"])  # only up to the cursor
+
+    def test_editing_the_line(self):
+        self.assertEqual(core.insert_at("tar -x", 6, "-z"), ("tar -x -z ", 10))
+        self.assertEqual(core.insert_at("tar  a.tar", 4, "-z"), ("tar -z a.tar", 7))
+        self.assertEqual(core.replace_word("ls | gr", 7, "gr", "grep "), ("ls | grep ", 10))
+
+    def test_option_text(self):
+        items = {i.option.flags[0]: i for i in core.option_items(self.tar)}
+        self.assertEqual(core.option_text(items["-f"], "mein archiv.tar"), "-f 'mein archiv.tar'")
+        self.assertEqual(core.option_text(items["-z"]), "-z")
+        self.assertEqual(core.option_text(items["--occurrence"], "2"), "--occurrence=2")
+
+    def test_present_flags(self):
+        (p,) = core.split_line("tar -xf a.tar")
+        self.assertEqual(core.present_flags(self.tar, p, 1), {"-x", "--extract", "--get", "-f", "--file"})
+
+    def test_filter_options(self):
+        items = core.option_items(self.tar)
+        self.assertEqual(core.filter_items(items, "gzip")[0].option.flags[0], "-z")
+        self.assertEqual(core.filter_items(items, "kompression")[0].option.flags[0], "-f")  # by group
+        self.assertEqual(core.filter_items(items, "entpackt archiv")[0].option.flags[0], "-x")
+        self.assertEqual(len(core.filter_items(items, "")), len(items))
+        self.assertEqual(core.filter_items(items, "xyzzy"), [])
+
+    def test_filter_commands_and_examples(self):
+        tasks = core.parse("[ZIP-Datei entpacken]\nkeywords = zip entpacken\nunzip datei.zip   # ins aktuelle Verzeichnis\n")
+        items = core.command_items(tasks, [core.Suggestion("unzip", "Dateien aus ZIP-Archiven auspacken"),
+                                           core.Suggestion("ls", "Verzeichnisinhalte auflisten")])
+        self.assertEqual([i.kind for i in items], ["example", "command", "command"])
+        self.assertEqual(core.filter_items(items, "unz")[0].kind, "command")  # typing a name: the command first
+        self.assertEqual(core.filter_items(items, "entpacken")[0].label, "unzip datei.zip")
+        self.assertEqual([i.label for i in core.filter_items(items, "verzeichnis auflisten")], ["ls"])
+
+
 class ErrorHintsOnRealFilesystem(unittest.TestCase):
     rules = load_entries("errors.txt", data_dirs()[:1], no_warn)
 
