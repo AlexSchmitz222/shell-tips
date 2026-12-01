@@ -12,6 +12,7 @@ from __future__ import annotations
 import difflib
 import re
 import shlex
+import textwrap
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Callable, Protocol
@@ -129,6 +130,11 @@ def split_compound(word: str, known: set[str]) -> list[str]:
 
 
 def search(query: str, entries: list[Entry]) -> list[Entry]:
+    return search_coverage(query, entries)[0]
+
+
+def search_coverage(query: str, entries: list[Entry]) -> tuple[list[Entry], bool]:
+    """Best entries, and whether they cover every word of the query."""
     index = []
     for e in entries:
         keywords = e.title + " " + e.values.get("keywords", "")
@@ -141,7 +147,7 @@ def search(query: str, entries: list[Entry]) -> list[Entry]:
             words += split_compound(stem(w), known)
     words = list(dict.fromkeys(words))
     if not words:
-        return []
+        return [], False
 
     scored = []
     for e, stems in index:
@@ -151,10 +157,11 @@ def search(query: str, entries: list[Entry]) -> list[Entry]:
             scored.append((hits, sum(scores), e))
 
     if not scored:
-        return []
+        return [], False
     scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
     best_hits, best_score, _ = scored[0]
-    return [e for hits, score, e in scored if hits == best_hits and score >= best_score * 0.75][:3]
+    found = [e for hits, score, e in scored if hits == best_hits and score >= best_score * 0.75][:3]
+    return found, best_hits == len(words)
 
 
 # ---------------------------------------------------------------------------
@@ -286,6 +293,18 @@ class System(Protocol):
 
     def apt_cache(self, *args: str) -> str | None:
         """Output of `apt-cache args…`, or None if apt-cache is missing or fails."""
+
+    def is_command(self, name: str) -> bool:
+        """Is there a program with this name (in PATH)?"""
+
+    def manual(self, name: str) -> tuple[str, bool] | None:
+        """The man page as plain text, German if available: (text, is_german). None if there is none."""
+
+    def has_german_manuals(self) -> bool:
+        """Are German man pages installed (Debian/Ubuntu: manpages-de)?"""
+
+    def apropos(self, words: list[str]) -> str | None:
+        """Output of `apropos` for pages matching any of the words (German descriptions preferred)."""
 
 
 # ---------------------------------------------------------------------------
@@ -678,13 +697,23 @@ def clean_query(query: str) -> str:
     return query.strip() if normalize(query) else ""
 
 
-def format_search(s: Style, query: str, found: list[Entry]) -> str:
+def format_search(s: Style, query: str, found: list[Entry], suggestions: list[Suggestion] = (),
+                  width: int = 100) -> str:
     if not query:
         return "\n".join([
             "Frag einfach drauflos, z. B.:  " + s("36", "? zip entpacken") + "   "
             + s("36", "? speicherplatz") + "   " + s("36", "? programm installieren"),
             "Was shell-tips sonst noch kann: " + s("36", "shell-tips help"),
         ])
+    if suggestions:
+        col = max(len(x.name) for x in suggestions)
+        lines = ["    " + s("36", x.name.ljust(col)) + "   " + _cut(x.summary, width - col - 7) for x in suggestions]
+        lines.append(s("2", f"Mehr zu einem davon, z. B.: ? {suggestions[0].name}"))
+        if not found:
+            return "\n".join([f"Eine fertige Anleitung zu „{query}“ habe ich nicht. "
+                              "Laut Handbuchseiten passen vielleicht:"] + lines)
+        return "\n\n".join(format_entry(s, e) for e in found) + "\n\n" + "\n".join(
+            [s("1", "Laut Handbuchseiten passen vielleicht auch:")] + lines)
     if not found:
         return "\n".join([
             f"Zu „{query}“ kenne ich noch nichts. Versuch andere Wörter, oder:",
@@ -705,8 +734,12 @@ def format_help(s: Style, program_dir: str, own_dir: str, version: str) -> str:
         f"{s('1', 'shell-tips')} {version} – kleine Hinweise für die bash, komplett offline",
         title("Nachschlagen"),
         row("? stichworte", "nachschlagen, wie etwas geht, z. B. ? zip entpacken"),
-        row("shell-tips stichworte", "dasselbe"),
+        row("? befehl", "Befehl erklären, mit allen Schaltern, z. B. ? tar"),
+        row("? befehl -schalter …", "nur die benutzten Schalter erklären, z. B. ? tar -xzf a.tar.gz"),
+        row("shell-tips stichworte", "dasselbe wie ?"),
         row("shell-tips search stichworte", "dasselbe (ausführlich geschrieben)"),
+        "  Erklärungen kommen aus den deutschen Handbuchseiten (Paket manpages-de), sonst den englischen.",
+        "  Findet sich keine Anleitung, schlägt ? passende Befehle aus den Handbuchseiten vor.",
         title("Hinweise nach Fehlern"),
         "  Nach einem fehlgeschlagenen Befehl meldet sich shell-tips von selbst, wenn es etwas weiß.",
         row("shell-tips off", "Hinweise ausschalten (nur dieses Fenster)"),
@@ -733,3 +766,380 @@ def format_help(s: Style, program_dir: str, own_dir: str, version: str) -> str:
         row(quote(program_dir + "/install.sh") + " --uninstall", ""),
         row("", "nimmt shell-tips aus ~/.bashrc und löscht das Programm"),
     ])
+
+
+# ---------------------------------------------------------------------------
+# Explaining commands with their man pages:  ? tar   /   ? tar -xzf datei.tar.gz
+#
+# The adapter renders a man page as plain text (German if there is one).
+# Here it is taken apart: name, summary, synopsis and every option with its
+# description. Layout of rendered man pages: section titles at column 0,
+# groups at column 3, option tags at column 7, descriptions deeper (14 or 15).
+# ---------------------------------------------------------------------------
+
+TAG_INDENT = 7
+NAME_SECTIONS = {"BEZEICHNUNG", "NAME"}
+SYNOPSIS_SECTIONS = {"ÜBERSICHT", "SYNOPSIS"}
+
+
+@dataclass
+class Option:
+    tags: list[str]
+    group: str = ""
+    paragraphs: list[str] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)
+    takes_arg: bool = False
+
+    @property
+    def tag(self) -> str:
+        return " | ".join(self.tags)
+
+    def full(self) -> str:
+        return self.paragraphs[0] if self.paragraphs else ""
+
+    def short(self) -> str:
+        """First sentence of the description."""
+        text = self.full()
+        m = re.match(r"(.+?[.!?:;])(\s|$)", text)
+        return m.group(1).rstrip(":;") if m else text
+
+
+@dataclass
+class ManPage:
+    name: str
+    german: bool = True
+    summary: str = ""
+    synopsis: str = ""
+    options: list[Option] = field(default_factory=list)
+
+    @property
+    def title(self) -> str:
+        return self.name.replace("-", " ", 1) if self.name.count("-") == 1 else self.name
+
+    def find(self, flag: str) -> Option | None:
+        for o in self.options:
+            if flag in o.flags:
+                return o
+        if flag.startswith("--") and len(flag) > 3:  # GNU: unique abbreviations work, --ext = --extract
+            matches = [o for o in self.options if any(f.startswith(flag) for f in o.flags if f.startswith("--"))]
+            if len(matches) == 1:
+                return matches[0]
+        return None
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def _split_tag(line: str, desc_col: int) -> tuple[str, str]:
+    """'       -4      Erzwingt IPv4' -> ('-4', 'Erzwingt IPv4'); long tags have no text on their line."""
+    body = line[TAG_INDENT:]
+    m = re.match(r"(\S(?:.*?\S)?) {2,}(\S.*)$", body)
+    if m:  # "-4      Erzwingt …"
+        return m.group(1), m.group(2)
+    head = line[TAG_INDENT:desc_col].strip()
+    if len(line) > desc_col and line[desc_col - 1] == " " and line[desc_col] != " " \
+            and " " not in head and not head.endswith(","):
+        return head, line[desc_col:].strip()  # "--help zeigt …": tag fills the gap exactly
+    return body.strip(), ""
+
+
+FLAG = re.compile(r"(--?[A-Za-z0-9?#@][\w?#@.+-]*)(.*)$")
+
+
+def _flags(tag: str) -> tuple[list[str], bool]:
+    """'-f, --file=ARCHIV' -> (['-f', '--file'], True).  '[=X]' is optional, so no argument needed."""
+    flags, takes_arg = [], False
+    for piece in re.split(r",\s+", tag):
+        m = FLAG.match(piece.strip())
+        if not m:
+            continue
+        flags.append(m.group(1))
+        rest = m.group(2).strip()
+        if rest and not rest.startswith("[="):
+            takes_arg = True
+    return flags, takes_arg
+
+
+def parse_manpage(text: str, name: str, german: bool) -> ManPage:
+    page = ManPage(name, german)
+    lines = [line.rstrip() for line in text.splitlines()]
+    filled = [i for i, line in enumerate(lines) if line.strip()]
+    if len(filled) >= 2:  # header "TAR(1) … TAR(1)" and footer line
+        lines = lines[filled[0] + 1 : filled[-1]]
+
+    deeper: dict[int, int] = {}
+    for line in lines:
+        if line.strip() and _indent(line) > TAG_INDENT:
+            deeper[_indent(line)] = deeper.get(_indent(line), 0) + 1
+    desc_col = max(deeper, key=deeper.__getitem__) if deeper else 14
+
+    section = group = ""
+    current: Option | None = None
+    para: list[str] = []
+    prose: list[str] = []  # ordinary text, for pages that describe options only in sentences
+
+    def flush() -> None:
+        if current is not None and para:
+            current.paragraphs.append(" ".join(para))
+        para.clear()
+
+    for line in lines:
+        if not line.strip():
+            flush()
+            continue
+        indent = _indent(line)
+        if indent == 0:
+            flush()
+            current, section, group = None, line.strip(), ""
+        elif section in NAME_SECTIONS:
+            if not page.summary:
+                page.summary = re.split(r"\s+[-–—]\s+", line.strip(), maxsplit=1)[-1]
+        elif section in SYNOPSIS_SECTIONS:
+            if not page.synopsis and indent >= TAG_INDENT:
+                page.synopsis = line.strip()
+        elif indent < TAG_INDENT:
+            flush()
+            current, group = None, line.strip()
+        elif indent == TAG_INDENT:
+            body = line[TAG_INDENT:]
+            if body.startswith("-") and len(body) > 1 and body[1] != " ":
+                tag, desc = _split_tag(line, desc_col)
+                if current is not None and not current.paragraphs and not para:
+                    current.tags.append(tag)  # several tag lines for one option (ssh -L)
+                else:
+                    flush()
+                    current = Option([tag], group)
+                    page.options.append(current)
+                if desc:
+                    para.append(desc)
+            else:  # ordinary text, not an option
+                flush()
+                current = None
+                prose.append(body.strip())
+        elif current is not None:
+            para.append(line.strip())
+    flush()
+
+    if not page.options:  # "Falls die Option -u angegeben ist, …" (crontab)
+        for text in prose:
+            for flag in re.findall(r"\b[Oo]ption(?:en)?\s+(--?[A-Za-z0-9][\w-]*)", text):
+                page.options.append(Option([flag], paragraphs=[text]))
+
+    seen: set[str] = set()
+    options = []
+    for o in page.options:
+        flags, o.takes_arg = [], False
+        for tag in o.tags:
+            f, takes = _flags(tag)
+            flags += f
+            o.takes_arg = o.takes_arg or takes
+        o.flags = [f for f in dict.fromkeys(flags) if f not in seen]
+        if o.flags:
+            seen.update(o.flags)
+            options.append(o)
+    page.options = options
+    return page
+
+
+@dataclass
+class Used:
+    """One option from the user's command line and what the man page says about it."""
+
+    typed: str
+    option: Option | None
+
+
+def explain_args(page: ManPage, args: list[str], command: str = "") -> list[Used]:
+    args = list(args)
+    if command == "tar" and args and not args[0].startswith("-"):
+        args[0] = "-" + args[0]  # old style: tar xzf archiv.tar.gz
+    used: list[Used] = []
+    i = 0
+    while i < len(args):
+        t = args[i]
+        if t == "--":
+            break
+        if not t.startswith("-") or t == "-":
+            i += 1
+            continue
+        option = page.find(t)
+        if t.startswith("--") or option:
+            name = t.split("=", 1)[0] if t.startswith("--") else t
+            option = option or page.find(name)
+            if option and option.takes_arg and "=" not in t and i + 1 < len(args):
+                i += 1
+                t += " " + args[i]
+            used.append(Used(t, option))
+        else:  # bundled short options: -xzf archiv
+            letters = t[1:]
+            for j, ch in enumerate(letters):
+                option = page.find("-" + ch)
+                if option and option.takes_arg:
+                    value = letters[j + 1 :]
+                    if not value and i + 1 < len(args):
+                        i += 1
+                        value = args[i]
+                    used.append(Used(f"-{ch} {value}".rstrip(), option))
+                    break
+                used.append(Used("-" + ch, option))
+        i += 1
+    return used
+
+
+def wants_explanation(p: Part, system: System) -> bool:
+    """'? tar' and '? tar -xzf x' explain the command, '? zip entpacken' searches the tasks."""
+    if not p.words or not system.is_command(p.name):
+        return False
+    if len(p.words) == 1 or any(a.startswith("-") and a != "-" for a in p.args):
+        return True
+    return p.name == "tar" and bool(re.fullmatch(r"[A-Za-z]*[cxtruA][A-Za-z]*", p.args[0]))
+
+
+def page_candidates(p: Part) -> list[tuple[str, int]]:
+    """Man pages to try, with how many words they cover: 'git commit -m x' -> git-commit, git."""
+    w = p.words
+    out = []
+    if len(w) > 1 and re.fullmatch(r"[a-z][a-z0-9-]*", w[1]):
+        out.append((f"{w[0]}-{w[1]}", 2))
+    out.append((w[0], 1))
+    return out
+
+
+@dataclass
+class Suggestion:
+    name: str
+    summary: str
+
+
+def parse_apropos(text: str, words: list[str] = (), limit: int = 8) -> list[Suggestion]:
+    """'cp (1)  - Dateien kopieren' lines; only commands (sections 1, 6, 8).
+
+    With words: rank by the rarest words that match – a word found in only two
+    descriptions says more than one found in a hundred – and keep the best.
+    """
+    found: dict[str, Suggestion] = {}
+    for line in text.splitlines():
+        m = re.match(r"^(\S+) \((\w+)\)\s+- (.*)$", line)
+        if m and m.group(2)[0] in "168" and m.group(1) not in found:
+            found[m.group(1)] = Suggestion(m.group(1), m.group(3).strip())
+    items = list(found.values())
+    if not words or not items:
+        return items[:limit]
+    patterns = [re.compile(w, re.IGNORECASE) for w in words]
+    hits = {x.name: [bool(p.search(x.name + " " + x.summary)) for p in patterns] for x in items}
+    counts = [sum(h[i] for h in hits.values()) for i in range(len(patterns))]
+    score = {name: sum(1 / counts[i] for i, hit in enumerate(h) if hit) for name, h in hits.items()}
+    best = max(score.values())
+    if best == 0:
+        return []
+    ranked = sorted((x for x in items if score[x.name] >= best * 0.99), key=lambda x: -score[x.name])
+    return ranked[:limit]
+
+
+def apropos_words(query: str) -> list[str]:
+    """Word stems worth looking up in the man page descriptions: 'formatieren' -> 'formati'."""
+    words = []
+    for w in query.lower().split():
+        w = w.strip("?!.,;:\"'")
+        if len(w) >= 3 and normalize(w) and not all(n in STOPWORDS for n in normalize(w)):
+            words.append(re.escape(stem(w)))
+    return words
+
+
+# ---------------------------------------------------------------------------
+# Output for explanations, and answering a "?" question
+# ---------------------------------------------------------------------------
+
+
+def _wrap(text: str, indent: int, width: int) -> list[str]:
+    return textwrap.wrap(text, width=max(width - indent, 30), initial_indent=" " * indent,
+                         subsequent_indent=" " * indent) or [""]
+
+
+def _cut(text: str, room: int) -> str:
+    return text if len(text) <= room else text[: max(room - 1, 10)].rstrip() + "…"
+
+
+def format_manpage(s: Style, page: ManPage, used: list[Used] | None, related: list[Entry],
+                   width: int, german_installed: bool) -> str:
+    out = [s("1", f"▸ {page.title}") + (f" – {page.summary}" if page.summary else "")]
+    if page.synopsis:
+        out.append("    " + s("2", _cut(page.synopsis, width - 4)))
+    if not page.german:
+        note = "Dazu gibt es nur eine englische Handbuchseite."
+        if not german_installed:
+            note += " Deutsche Handbuchseiten: `sudo apt install manpages-de`"
+        out.append("    " + s("33", "↳ ") + s.commands(note))
+
+    if used is not None:  # explain the options from the command line
+        out.append("")
+        for u in used:
+            if u.option is None:
+                out.append("    " + s("36", u.typed) + "   " + s("2", "steht nicht in der Handbuchseite"))
+                continue
+            line = "    " + s("36", u.typed)
+            others = [f for f in u.option.flags if f != u.typed.split()[0].split("=")[0]]
+            if others:
+                line += "   " + s("2", "auch: " + ", ".join(others))
+            out.append(line)
+            out += _wrap(u.option.full() or "(keine Beschreibung)", 8, width)
+        out.append("")
+        out.append(s("2", f"Alle Schalter: ? {page.title}   ·   ganze Handbuchseite: {man_command(page)}"))
+        return "\n".join(out)
+
+    # list every option
+    if page.options:
+        col = min(max(len(o.tag) for o in page.options), 30)
+        group = None
+        for o in page.options:
+            if o.group != group:
+                group = o.group
+                out.append("")
+                out.append("  " + s("1", group or "Schalter"))
+            short = o.short() or "(keine Beschreibung)"
+            if len(o.tag) <= col:
+                out.append("    " + s("36", o.tag.ljust(col)) + "   " + _cut(short, width - col - 7))
+            else:
+                out.append("    " + s("36", o.tag))
+                out.append("    " + " " * col + "   " + _cut(short, width - col - 7))
+    else:
+        out.append("")
+        out.append("    Schalter konnte ich aus der Handbuchseite nicht herauslesen.")
+    out.append("")
+    if related:
+        out.append(s("1", "Anleitungen dazu: ") + "   ".join(s("36", "? " + e.title) for e in related))
+    out.append(s("2", f"Ganze Handbuchseite: {man_command(page)}   ·   "
+                      f"einzelne Schalter erklären: ? {page.title} -x …"))
+    return "\n".join(out)
+
+
+def man_command(page: ManPage) -> str:
+    return f"man -L de {page.name}" if page.german else f"man {page.name}"
+
+
+def answer(s: Style, query: str, tasks: list[Entry], system: System, width: int) -> tuple[str, int]:
+    """Everything "?" can do: explain a command, find a task, or suggest commands via apropos."""
+    query = clean_query(query)
+    if not query:
+        return format_search(s, "", []), 0
+    parts = split_line(query)
+    if query.split()[0] == "sudo":  # "? sudo -u x" explains sudo itself, not what follows
+        parts = [Part(query.split())]
+    if parts and wants_explanation(parts[0], system):
+        p = parts[0]
+        for name, covered in page_candidates(p):
+            manual = system.manual(name)
+            if manual is None:
+                continue
+            page = parse_manpage(manual[0], name, manual[1])
+            args = p.words[covered:]
+            used = explain_args(page, args, p.name) if args else None
+            related = search(query, tasks) if used is None else []
+            return format_manpage(s, page, used, related, width, system.has_german_manuals()), 0
+    found, complete = search_coverage(query, tasks)
+    suggestions: list[Suggestion] = []
+    if not complete:  # nothing, or only part of the words found: ask the man pages too
+        words = apropos_words(query)
+        suggestions = parse_apropos(system.apropos(words) or "", words, limit=6) if words else []
+    return format_search(s, query, found, suggestions, width), 0 if found or suggestions else 1

@@ -21,7 +21,7 @@ def no_warn(message):
 class CoreIsPure(unittest.TestCase):
     """core.py must not touch the system – that is system.py's job."""
 
-    ALLOWED = {"__future__", "difflib", "re", "shlex", "dataclasses", "pathlib", "typing"}
+    ALLOWED = {"__future__", "difflib", "re", "shlex", "textwrap", "dataclasses", "pathlib", "typing"}
 
     def test_imports(self):
         tree = ast.parse((ROOT / "shell_tips" / "core.py").read_text(encoding="utf-8"))
@@ -126,7 +126,8 @@ class SearchText(unittest.TestCase):
 class FakeSystem:
     """In-memory System: dirs and files as sets of paths, everything relative to /home/u."""
 
-    def __init__(self, dirs=(), files=(), readonly=(), root=False, apt=None, env=None, cwd="/home/u"):
+    def __init__(self, dirs=(), files=(), readonly=(), root=False, apt=None, env=None, cwd="/home/u",
+                 commands=(), manuals=None, apropos_out=""):
         self.dirs = {"/", "/home", "/home/u", *dirs}
         self.files = set(files)
         self.readonly = set(readonly)
@@ -134,6 +135,10 @@ class FakeSystem:
         self.apt = apt  # dict: args tuple -> output, or None = no apt-cache
         self.vars = env or {}
         self.current = cwd
+        self.commands = set(commands)
+        self.manuals = manuals or {}  # name -> (text, german)
+        self.apropos_out = apropos_out
+        self.apropos_calls = []
 
     def _abs(self, path):
         path = path if path.startswith("/") else f"{self.current}/{path}"
@@ -174,6 +179,19 @@ class FakeSystem:
     def apt_cache(self, *args):
         return None if self.apt is None else self.apt.get(args, "")
 
+    def is_command(self, name):
+        return name in self.commands
+
+    def manual(self, name):
+        return self.manuals.get(name)
+
+    def has_german_manuals(self):
+        return True
+
+    def apropos(self, words):
+        self.apropos_calls.append(words)
+        return self.apropos_out
+
 
 class ChecksWithFakeSystem(unittest.TestCase):
     def hints(self, line, system, status=1):
@@ -206,6 +224,226 @@ class ChecksWithFakeSystem(unittest.TestCase):
         fs = FakeSystem(dirs={"/home/u/Downloads"})
         self.assertIn("cd ~/Downloads", self.hints("cd ~/downloads", fs))
         self.assertEqual(core.quote("~/Mein Ordner"), "~/'Mein Ordner'")
+
+
+# Small copies of how `man -P cat` renders pages (groff, mandoc/ssh style, apt style).
+TAR_PAGE = """TAR(1)                    Handbuch zu GNU TAR                    TAR(1)
+
+BEZEICHNUNG
+       tar - ein Archivierungswerkzeug
+
+ÜBERSICHT
+   Traditioneller Aufruf
+       tar {A|c|d|r|t|u|x}[GnSkUWOmpsMBiajJzZhPlRvwo] [ARG …]
+
+OPTIONEN
+   Betriebsmodus
+       -c, --create
+              erstellt ein neues Archiv. Argumente sind die Namen der Dateien.
+
+              Zweiter Absatz, der nicht gezeigt wird.
+
+       -x, --extract, --get
+              entpackt Dateien aus einem
+              Archiv.
+
+   Kompressionsoptionen
+       -f, --file=ARCHIV
+              verwendet Archivdatei oder Geräte-ARCHIV.
+
+       -z, --gzip, --gunzip, --ungzip
+              filtert das Archiv mit gzip(1).
+
+       --occurrence[=N]
+              verarbeitet nur jedes N-te Vorkommen.
+
+       -v     ausführlich.
+
+       --help zeigt eine Hilfe.
+
+SIEHE AUCH
+       gzip(1)
+
+TAR                              11. Juli 2022                          TAR(1)
+"""
+
+SSH_PAGE = """SSH(1)                    Allgemeine Befehle                    SSH(1)
+
+BEZEICHNUNG
+       ssh — OpenSSH-Client zur Anmeldung in der Ferne
+
+BESCHREIBUNG
+       Folgende Optionen stehen zur Verfügung:
+
+       -4      Erzwingt IPv4.
+
+       -K      Aktiviert GSSAPI.
+
+       -L [Anbindeadresse:]Port:Rechner:Rechnerport
+       -L lokales_Socket:Rechner
+               Leitet Verbindungen weiter.
+
+       -p Port
+               Port beim fernen Rechner.
+
+Debian                            2024                              SSH(1)
+"""
+
+APT_PAGE = """APT(8)                              APT                              APT(8)
+
+BEZEICHNUNG
+       apt - Befehlszeilenschnittstelle
+
+OPTIONEN
+       -h, --help
+           eine kurze Aufrufzusammenfassung zeigen
+
+       -c, --config-file
+           Konfigurationsdatei angeben
+
+APT 3.0                           2025                              APT(8)
+"""
+
+
+class ManPages(unittest.TestCase):
+    tar = core.parse_manpage(TAR_PAGE, "tar", True)
+
+    def option(self, page, flag):
+        o = page.find(flag)
+        self.assertIsNotNone(o, flag)
+        return o
+
+    def test_header(self):
+        self.assertEqual(self.tar.summary, "ein Archivierungswerkzeug")
+        self.assertTrue(self.tar.synopsis.startswith("tar {A|c|"))
+        self.assertEqual(core.parse_manpage(SSH_PAGE, "ssh", True).summary, "OpenSSH-Client zur Anmeldung in der Ferne")
+
+    def test_options_and_groups(self):
+        self.assertEqual([o.flags[0] for o in self.tar.options], ["-c", "-x", "-f", "-z", "--occurrence", "-v", "--help"])
+        self.assertEqual(self.option(self.tar, "-c").group, "Betriebsmodus")
+        self.assertEqual(self.option(self.tar, "-z").group, "Kompressionsoptionen")
+        self.assertEqual(self.option(self.tar, "-x").full(), "entpackt Dateien aus einem Archiv.")
+        self.assertEqual(self.option(self.tar, "-c").short(), "erstellt ein neues Archiv.")
+        self.assertEqual(self.option(self.tar, "-v").full(), "ausführlich.")
+        self.assertEqual(self.option(self.tar, "--help").full(), "zeigt eine Hilfe.")
+
+    def test_arguments(self):
+        self.assertTrue(self.option(self.tar, "-f").takes_arg)
+        self.assertFalse(self.option(self.tar, "-z").takes_arg)
+        self.assertFalse(self.option(self.tar, "--occurrence").takes_arg)  # [=N] is optional
+
+    def test_ssh_style(self):
+        ssh = core.parse_manpage(SSH_PAGE, "ssh", True)
+        self.assertEqual(self.option(ssh, "-4").full(), "Erzwingt IPv4.")
+        self.assertEqual(self.option(ssh, "-K").full(), "Aktiviert GSSAPI.")
+        self.assertEqual(len(self.option(ssh, "-L").tags), 2)
+        self.assertTrue(self.option(ssh, "-p").takes_arg)
+
+    def test_apt_style(self):
+        apt = core.parse_manpage(APT_PAGE, "apt", True)
+        self.assertEqual(self.option(apt, "--help").flags, ["-h", "--help"])
+        self.assertEqual(self.option(apt, "-c").full(), "Konfigurationsdatei angeben")
+
+    def test_options_described_in_sentences(self):
+        text = ("CRONTAB(1)    x    CRONTAB(1)\n\nBESCHREIBUNG\n"
+                "       Falls die Option -u angegeben ist, bezeichnet sie den Benutzer.\n\n"
+                "       Mit der Option -l wird die Crontab angezeigt.\n\nx   2024   CRONTAB(1)\n")
+        page = core.parse_manpage(text, "crontab", True)
+        self.assertEqual([o.flags for o in page.options], [["-u"], ["-l"]])
+        self.assertEqual(page.find("-l").full(), "Mit der Option -l wird die Crontab angezeigt.")
+
+    def explained(self, *args, command="tar"):
+        return [(u.typed, u.option.flags[0] if u.option else None) for u in core.explain_args(self.tar, list(args), command)]
+
+    def test_explain_bundled_short_options(self):
+        self.assertEqual(self.explained("-xzf", "a.tar.gz", "ziel/"),
+                         [("-x", "-x"), ("-z", "-z"), ("-f a.tar.gz", "-f")])
+        self.assertEqual(self.explained("-xfa.tar"), [("-x", "-x"), ("-f a.tar", "-f")])
+        self.assertEqual(self.explained("xzf", "a.tar.gz"), [("-x", "-x"), ("-z", "-z"), ("-f a.tar.gz", "-f")])
+
+    def test_explain_long_options(self):
+        self.assertEqual(self.explained("--file=a.tar", "--extract"), [("--file=a.tar", "-f"), ("--extract", "-x")])
+        self.assertEqual(self.explained("--file", "a.tar"), [("--file a.tar", "-f")])
+        self.assertEqual(self.explained("--ext"), [("--ext", "-x")])  # unique abbreviation
+        self.assertEqual(self.explained("-q", "--gibtsnicht"), [("-q", None), ("--gibtsnicht", None)])
+        self.assertEqual(self.explained("--", "-x"), [])
+
+    def test_when_to_explain(self):
+        fs = FakeSystem(commands={"tar", "ls", "zip"})
+        def wants(line):
+            return core.wants_explanation(core.split_line(line)[0], fs)
+        self.assertTrue(wants("tar"))
+        self.assertTrue(wants("ls -la"))
+        self.assertTrue(wants("tar xzf a.tar.gz"))
+        self.assertFalse(wants("zip entpacken"))
+        self.assertFalse(wants("speicherplatz"))
+
+    def test_subcommand_pages(self):
+        (p,) = core.split_line("git commit -m x")
+        self.assertEqual(core.page_candidates(p), [("git-commit", 2), ("git", 1)])
+        (p,) = core.split_line("ls -la")
+        self.assertEqual(core.page_candidates(p), [("ls", 1)])
+
+
+class Apropos(unittest.TestCase):
+    OUT = """tzselect (1)         - Zeitzonen betrachten
+tzselect (8)         - Auswahl der Zeitzone
+chfn (1)             - ändert den vollständigen Namen
+passwd (1)           - ändert das Passwort
+passwd (5)           - die Passwortdatei
+"""
+
+    def test_rare_words_win(self):
+        found = core.parse_apropos(self.OUT, ["zeitzon", "änder"])
+        self.assertEqual([x.name for x in found], ["tzselect"])
+
+    def test_only_commands(self):
+        self.assertEqual([x.name for x in core.parse_apropos(self.OUT)], ["tzselect", "chfn", "passwd"])
+
+    def test_words(self):
+        self.assertEqual(core.apropos_words("wie kann ich partitionen formatieren?"), ["partitio", "formati"])  # stems match as part of a word
+
+
+class Answer(unittest.TestCase):
+    s = core.Style(color=False)
+    tasks = core.parse("[ZIP-Datei entpacken]\nkeywords = zip entpacken\nunzip datei.zip\n"
+                       "[Archiv packen]\nkeywords = tar archiv packen\ntar -czf a.tar.gz ordner/\n")
+
+    def ask(self, query, **kw):
+        fs = FakeSystem(commands={"tar", "zip"}, manuals={"tar": (TAR_PAGE, True)}, **kw)
+        return core.answer(self.s, query, self.tasks, fs, 100), fs
+
+    def test_explains_used_options(self):
+        (text, code), _ = self.ask("tar -xzf a.tar.gz")
+        self.assertEqual(code, 0)
+        self.assertIn("-f a.tar.gz   auch: --file", text)
+        self.assertIn("filtert das Archiv mit gzip(1).", text)
+        self.assertNotIn("--create", text)
+
+    def test_lists_all_options_and_related_tasks(self):
+        (text, _), _ = self.ask("tar")
+        self.assertIn("Betriebsmodus", text)
+        self.assertIn("-c, --create", text)
+        self.assertIn("Anleitungen dazu: ? Archiv packen", text)
+        self.assertIn("man -L de tar", text)
+
+    def test_english_page_is_marked(self):
+        fs = FakeSystem(commands={"tar"}, manuals={"tar": (TAR_PAGE, False)})
+        text, _ = core.answer(self.s, "tar", [], fs, 100)
+        self.assertIn("nur eine englische Handbuchseite", text)
+        self.assertIn("man tar", text)
+
+    def test_task_search_unchanged(self):
+        (text, code), fs = self.ask("zip entpacken")
+        self.assertIn("ZIP-Datei entpacken", text)
+        self.assertEqual(fs.apropos_calls, [])  # every word found, no need to ask apropos
+
+    def test_apropos_when_nothing_fits(self):
+        (text, code), _ = self.ask("ostern", apropos_out="ncal (1)             - Datum von Ostern anzeigen.\n")
+        self.assertEqual(code, 0)
+        self.assertIn("ncal", text)
+        (text, code), _ = self.ask("xyzzy")
+        self.assertEqual(code, 1)
 
 
 class ErrorHintsOnRealFilesystem(unittest.TestCase):

@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from .system import LocalSystem, color_wanted, load_entries, own_data_dir, read_version
+from .system import LocalSystem, show, terminal_width, color_wanted, load_entries, own_data_dir, read_version
 from . import core
 
 PROGRAM_DIR = Path(__file__).resolve().parent.parent
@@ -25,10 +25,10 @@ def data_dirs() -> list[Path]:
 
 
 def cmd_search(args: list[str], style: core.Style) -> int:
-    query = core.clean_query(" ".join(args))
-    found = core.search(query, load_entries("tasks.txt", data_dirs(), warn)) if query else []
-    print(core.format_search(style, query, found))
-    return 1 if query and not found else 0
+    tasks = load_entries("tasks.txt", data_dirs(), warn)
+    text, code = core.answer(style, " ".join(args), tasks, LocalSystem(), terminal_width())
+    show(text)
+    return code
 
 
 def cmd_check(args: list[str], style: core.Style) -> int:

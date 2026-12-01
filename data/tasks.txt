@@ -356,6 +356,8 @@ passwd
 keywords = shell tips shelltips hilfe help tipp tipps hinweise helfer begruessung
 shell-tips help                 # alles, was shell-tips kann
 ? stichworte                    # nachschlagen, wie etwas geht
+? befehl                        # Befehl mit allen Schaltern erklären, z. B. ? tar
+? befehl -schalter              # nur diese Schalter erklären, z. B. ? ls -la
 shell-tips off                  # Hinweise nach Fehlern aus (nur dieses Fenster)
 shell-tips greeting off         # kein Hinweis mehr beim Öffnen eines Terminals
 

@@ -1,7 +1,7 @@
 """Adapter for the local Linux system (Debian/Ubuntu: uses apt-cache).
 
 This is the only place that touches the filesystem, the environment and other
-programs. For another distribution (e.g. dnf instead of apt) only this file
+programs (apt-cache, man, apropos, less). For another distribution (e.g. dnf instead of apt) only this file
 would need a sibling.
 """
 
@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
 
@@ -56,6 +57,64 @@ class LocalSystem:
             return subprocess.run(["apt-cache", *args], capture_output=True, text=True, timeout=5).stdout
         except (OSError, subprocess.TimeoutExpired):
             return None
+
+
+    # --- man pages (man-db) -------------------------------------------------
+
+    def is_command(self, name: str) -> bool:
+        return "/" not in name and shutil.which(name) is not None
+
+    def _man(self, *args: str) -> str | None:
+        if not shutil.which("man"):
+            return None
+        env = {k: v for k, v in os.environ.items() if k not in ("MANPAGER", "PAGER", "MAN_KEEP_FORMATTING")}
+        env["MANWIDTH"] = "1000"  # one line per paragraph, wrapping is done by us
+        try:
+            r = subprocess.run(["man", *args], capture_output=True, text=True, timeout=5, env=env)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return r.stdout if r.returncode == 0 and r.stdout.strip() else None
+
+    def manual(self, name: str) -> tuple[str, bool] | None:
+        if not name or name.startswith("-"):
+            return None
+        path = self._man("-L", "de", "-w", "--", name)
+        if path is None:
+            return None
+        text = self._man("-L", "de", "--nh", "--nj", "-P", "cat", "--", name)
+        if text is None:
+            return None
+        german = "/de/" in path or "/de_" in path or "/de." in path
+        return text, german
+
+    def has_german_manuals(self) -> bool:
+        return os.path.isdir("/usr/share/man/de/man1")
+
+    def apropos(self, words: list[str]) -> str | None:
+        if not shutil.which("apropos") or not words:
+            return None
+        try:
+            r = subprocess.run(["apropos", "-L", "de", "-l", "--", *words],
+                               capture_output=True, text=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return r.stdout
+
+
+def terminal_width() -> int:
+    return min(shutil.get_terminal_size((100, 24)).columns, 120)
+
+
+def show(text: str) -> None:
+    """Print, and use a pager (less) if the text is longer than the terminal."""
+    rows = shutil.get_terminal_size((100, 24)).lines
+    if sys.stdout.isatty() and text.count("\n") >= rows - 2 and shutil.which("less"):
+        try:
+            subprocess.run(["less", "-FRX"], input=text + "\n", text=True)
+            return
+        except OSError:
+            pass
+    print(text)
 
 
 def own_data_dir() -> Path:

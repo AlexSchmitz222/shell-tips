@@ -1,7 +1,8 @@
 # shell-tips – kleine Hinweise für die bash
 
 Ein Helfer für Linux-Einsteiger, der sich ins normale Ubuntu-Terminal einfügt.
-Läuft komplett offline, ohne KI und ohne Zusatzpakete (nur Python 3, das Ubuntu mitbringt).
+Läuft komplett offline, ohne KI und ohne Zusatzpakete (nur Python 3, das Ubuntu mitbringt;
+für deutsche Befehlserklärungen empfohlen: `manpages-de`).
 
 ## Was es kann
 
@@ -17,6 +18,33 @@ $ ? zip entpacken
 Funktioniert mit normalen deutschen Sätzen („? wie entpacke ich eine tar.gz datei“),
 mit Tippfehlern („? instalieren“) und mit englischen Stichworten.
 
+**Befehle erklären**, mit allen Schaltern, auf Deutsch:
+
+```
+$ ? tar -xzf datei.tar.gz
+▸ tar – ein Archivierungswerkzeug
+    -x   auch: --extract, --get
+        entpackt Dateien aus einem Archiv. …
+    -z   auch: --gzip, --gunzip, --ungzip
+        filtert das Archiv mit gzip(1).
+    -f datei.tar.gz   auch: --file
+        verwendet Archivdatei oder Geräte-ARCHIV. …
+```
+
+`? tar` allein listet alle Schalter, nach Gruppen sortiert (lange Listen öffnen sich in `less`).
+Unterbefehle gehen auch: `? git commit -am text`. `?` erkennt das selbst: Ist das erste Wort ein
+installierter Befehl und folgen Schalter (oder nichts), wird erklärt, sonst nach einer Anleitung gesucht.
+
+Die Erklärungen stammen aus den Handbuchseiten. Für deutsche Texte einmal installieren:
+
+```bash
+sudo apt install manpages-de
+```
+
+Fehlt eine deutsche Seite, nimmt shell-tips die englische und sagt das dazu. Findet `?` keine
+passende Anleitung, schlägt es Befehle aus den deutschen Kurzbeschreibungen der Handbuchseiten vor
+(wie `apropos`, aber auf Deutsch).
+
 **Hinweise nach Fehlern**, ganz von selbst:
 
 ```
@@ -31,14 +59,14 @@ $ sudo echo hallo > /etc/test.conf
 
 shell-tips meldet sich nur, wenn es sich sicher ist. Es schaut dafür nach, was wirklich auf
 der Platte liegt (gibt es die Datei, ist das ein Ordner, darf ich da schreiben, …).
-Es führt nie selbst etwas aus.
+Es führt nie selbst etwas aus (zum Erklären liest es nur die Handbuchseite, es ruft nicht `befehl --help` auf).
 
 ## Installieren
 
 Aus der Release-ZIP (empfohlen):
 
 ```bash
-unzip releases/shell-tips-v1.1.0.zip -d /tmp
+unzip releases/shell-tips-v1.2.0.zip -d /tmp
 bash /tmp/shell-tips/install.sh
 ```
 
@@ -58,6 +86,7 @@ Ein Update ist dasselbe wie die Installation: neue ZIP entpacken, `install.sh` a
 | Befehl                 | Was passiert                                         |
 |------------------------|------------------------------------------------------|
 | `? stichworte`         | nachschlagen                                         |
+| `? befehl`, `? befehl -x …` | Befehl bzw. benutzte Schalter erklären          |
 | `shell-tips stichworte` | dasselbe                                             |
 | `shell-tips off` / `on` | Hinweise nach Fehlern für dieses Fenster ab/an       |
 | `shell-tips help`  | Hilfe und wo eigene Einträge hingehören              |
@@ -107,7 +136,7 @@ Aufs System schaut sie nur über das übergebene `system`-Objekt (siehe unten).
 | [shell-tips.py](shell-tips.py) | Startpunkt, den die bash aufruft |
 | [shell_tips/cli.py](shell_tips/cli.py) | Kommandozeile: liest Argumente, verbindet Adapter und Kern, gibt aus |
 | [shell_tips/core.py](shell_tips/core.py) | die eigentliche Logik: Suche, Zerlegen der Befehlszeile, Prüfungen, Textausgabe. Rein, ohne Zugriff aufs System |
-| [shell_tips/system.py](shell_tips/system.py) | dünner Adapter fürs System: Dateisystem, `apt-cache`, Umgebung, Datendateien |
+| [shell_tips/system.py](shell_tips/system.py) | dünner Adapter fürs System: Dateisystem, `apt-cache`, `man`, `apropos`, `less`, Umgebung, Datendateien |
 
 Der Kern bekommt alles, was er übers System wissen muss, über ein `System`-Objekt.
 Dadurch lassen sich die Prüfungen mit einem Fake-System testen, und Debian/Ubuntu-Spezifisches
@@ -127,7 +156,7 @@ bestehende Release-ZIPs werden nicht überschrieben.
 
 ## Ideen für später
 
-- **Befehl erklären:** halb getippte Zeile + Strg+Leertaste → Erklärung der Optionen
+- **Befehl erklären per Tastenkürzel:** halb getippte Zeile + Strg+Leertaste → Erklärung der Schalter (die Erklärung selbst gibt es schon: `? befehl -x`)
 - **Gewohnheiten:** dezente Hinweise wie „`cat x | grep y` geht kürzer: `grep y x`“
 
 ## Lizenz
