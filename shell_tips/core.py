@@ -1,66 +1,29 @@
-#!/usr/bin/env python3
-"""shell-tips – hints for bash beginners, fully offline.
+"""Pure logic of shell-tips.
 
-    shell-tips search zip entpacken        look something up (short form: ? zip entpacken)
-    shell-tips check --status 1 -- "cmd"   hint for a failed command (called by shell-tips.bash)
-    shell-tips help                        show help
+Nothing in here touches the system: no os, sys, subprocess or file access.
+Everything platform-specific comes in through the System protocol; system.py
+implements it for the local machine, tests use a fake.
 
-All knowledge lives in data/tasks.txt and data/errors.txt. Own entries in the
-same format go to ~/.config/shell-tips/ and are loaded in addition.
-
-User-facing output is German on purpose; code and names are English.
+User-facing text is German on purpose; code and names are English.
 """
 
 from __future__ import annotations
 
 import difflib
-import os
 import re
 import shlex
-import shutil
-import subprocess
-import sys
 from dataclasses import dataclass, field
-from pathlib import Path
-
-PROGRAM_DIR = Path(__file__).resolve().parent
-DATA_DIRS = [
-    PROGRAM_DIR / "data",
-    Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "shell-tips",
-]
+from pathlib import PurePosixPath
+from typing import Callable, Protocol
 
 # ---------------------------------------------------------------------------
-# Output
-# ---------------------------------------------------------------------------
-
-COLOR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
-
-
-def _c(code: str, text: str) -> str:
-    return f"\033[{code}m{text}\033[0m" if COLOR else text
-
-
-def highlight_commands(text: str) -> str:
-    """Text in `backticks` is shown in color (without the backticks)."""
-    return re.sub(r"`([^`]+)`", lambda m: _c("36", m.group(1)), text)
-
-
-def show_hint(text: str) -> None:
-    lines = text.strip().split("\n")
-    print(_c("1;33", "💡 Tipp:"), highlight_commands(lines[0]))
-    for line in lines[1:]:
-        print("         " + highlight_commands(line))
-
-
-# ---------------------------------------------------------------------------
-# Data files
+# Format of data/tasks.txt and data/errors.txt.
 #
-#   # comment
-#   [Title]
-#   key = value
-#   some command          # with explanation
+#     # comment
+#     [Title]
+#     key = value
+#     some command          # with explanation
 # ---------------------------------------------------------------------------
-
 
 @dataclass
 class Entry:
@@ -72,10 +35,10 @@ class Entry:
 KEY_LINE = re.compile(r"^(keywords|hint|command|status)\s*=\s*(.*)$")
 
 
-def read_data_file(path: Path) -> list[Entry]:
+def parse(text: str) -> list[Entry]:
     entries: list[Entry] = []
     current: Entry | None = None
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in text.splitlines():
         line = line.rstrip()
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -96,18 +59,6 @@ def read_data_file(path: Path) -> list[Entry]:
             continue
         command, _, explanation = line.strip().partition(" # ")
         current.commands.append((command.strip(), explanation.strip()))
-    return entries
-
-
-def load(name: str) -> list[Entry]:
-    entries: list[Entry] = []
-    for d in DATA_DIRS:
-        path = d / name
-        if path.is_file():
-            try:
-                entries += read_data_file(path)
-            except (OSError, UnicodeDecodeError) as e:
-                print(f"shell-tips: konnte {path} nicht lesen: {e}", file=sys.stderr)
     return entries
 
 
@@ -206,44 +157,19 @@ def search(query: str, entries: list[Entry]) -> list[Entry]:
     return [e for hits, score, e in scored if hits == best_hits and score >= best_score * 0.75][:3]
 
 
-def show_entry(e: Entry) -> None:
-    print(_c("1", "▸ " + e.title))
-    width = min(max((len(c) for c, _ in e.commands), default=0), 44)
-    for command, explanation in e.commands:
-        if explanation:
-            print("    " + _c("36", command.ljust(width)) + "   " + _c("2", explanation))
-        else:
-            print("    " + _c("36", command))
-    hint = e.values.get("hint")
-    if hint:
-        for line in hint.split("\n"):
-            print("    " + _c("33", "↳ ") + highlight_commands(line))
-
-
-def cmd_search(args: list[str]) -> int:
-    query = " ".join(args).strip()
-    if not query:
-        print("Frag einfach drauflos, z. B.:  ? zip entpacken   ? speicherplatz   ? programm installieren")
-        return 0
-    found = search(query, load("tasks.txt"))
-    if not found:
-        print(f"Zu „{query}“ kenne ich noch nichts. Versuch andere Wörter, oder:")
-        print("    " + _c("36", "apropos stichwort") + "   " + _c("2", "durchsucht die (englischen) Handbuchseiten"))
-        print("    " + _c("36", "shell-tips help") + "     " + _c("2", "eigene Einträge hinzufügen"))
-        return 1
-    for i, e in enumerate(found):
-        if i:
-            print()
-        show_entry(e)
-    return 0
-
-
 # ---------------------------------------------------------------------------
-# Splitting a command line
+# Splitting a bash command line into single commands.
 # ---------------------------------------------------------------------------
 
 OPERATORS = {"&&", "||", ";", "|", "&", "|&", ";;", "(", ")"}
 REDIRECTS = {">", ">>", "<", ">|", "&>", "&>>", ">&", "<<", "<<<"}
+
+
+def quote(arg: str) -> str:
+    """Quote for bash, but keep a leading ~/ working ('~/x' would not be expanded)."""
+    if arg.startswith("~/") and len(arg) > 2:
+        return "~/" + shlex.quote(arg[2:])
+    return shlex.quote(arg)
 
 
 @dataclass
@@ -282,7 +208,7 @@ class Part:
         return False
 
     def text(self) -> str:
-        return " ".join(shlex.quote(w) for w in self.words)
+        return " ".join(quote(w) for w in self.words)
 
 
 def split_line(line: str) -> list[Part]:
@@ -328,54 +254,45 @@ def split_line(line: str) -> list[Part]:
 
 
 # ---------------------------------------------------------------------------
-# Filesystem helpers
+# What the core needs from the platform.
+#
+# The core only talks to the system through this protocol. system.py
+# implements it for Linux with apt; tests use a fake. Paths are plain strings,
+# relative paths are relative to the user's current directory.
 # ---------------------------------------------------------------------------
 
+class System(Protocol):
+    def expand(self, path: str) -> str:
+        """Expand ~ like the shell does."""
 
-def as_path(arg: str) -> Path:
-    return Path(os.path.expanduser(arg))
+    def exists(self, path: str) -> bool: ...
 
+    def is_file(self, path: str) -> bool: ...
 
-def has_wildcards(arg: str) -> bool:
-    return any(c in arg for c in "*?[]$`")
+    def is_dir(self, path: str) -> bool: ...
 
+    def list_dir(self, path: str) -> list[str]:
+        """Names in a directory. May raise OSError."""
 
-def similar_names(arg: str, dirs_only: bool = False) -> list[str]:
-    """Find names similar to a non-existing path in the same directory."""
-    p = as_path(arg.rstrip("/") or arg)
-    try:
-        names = [n.name for n in p.parent.iterdir() if not dirs_only or n.is_dir()]
-    except OSError:
-        return []
-    lower = {n.lower(): n for n in names}
-    matches = difflib.get_close_matches(p.name.lower(), list(lower), n=3, cutoff=0.7)
-    prefix = arg.rstrip("/")[: -len(p.name)] if p.name else ""
-    return [prefix + lower[m] for m in matches]
+    def writable(self, path: str) -> bool: ...
 
+    def executable(self, path: str) -> bool: ...
 
-def can_write(p: Path) -> bool:
-    """May the current user create or modify p?"""
-    if p.exists():
-        return os.access(p, os.W_OK)
-    parent = p.parent
-    while not parent.exists() and parent != parent.parent:
-        parent = parent.parent
-    return os.access(parent, os.W_OK)
+    def is_root(self) -> bool: ...
 
+    def cwd(self) -> str: ...
 
-def is_root() -> bool:
-    return os.geteuid() == 0
+    def env(self, name: str) -> str | None: ...
 
-
-def quote(arg: str) -> str:
-    return shlex.quote(arg)
+    def apt_cache(self, *args: str) -> str | None:
+        """Output of `apt-cache args…`, or None if apt-cache is missing or fails."""
 
 
 # ---------------------------------------------------------------------------
 # Smart checks after a failure.
 #
-# Each function gets one part of the command line and the exit status and
-# returns a hint – or None if it has nothing useful to say.
+# Each check gets one part of the command line, the exit status and the System
+# adapter, and returns a hint – or None if it has nothing useful to say.
 # Rule of thumb: only say something when we can be sure.
 # ---------------------------------------------------------------------------
 
@@ -394,8 +311,62 @@ FILE_COMMANDS = {
 WRITE_COMMANDS = {"touch", "mkdir", "cp", "mv", "rm", "rmdir", "ln", "chmod", "chown", "tee", "sed"}
 
 
-def check_apt_without_sudo(p: Part, status: int) -> str | None:
-    if p.name in ("apt", "apt-get") and not p.sudo and not is_root():
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def has_wildcards(arg: str) -> bool:
+    return any(c in arg for c in "*?[]$`")
+
+
+def parent(path: str) -> str:
+    return str(PurePosixPath(path).parent)
+
+
+def similar_names(system: System, arg: str, dirs_only: bool = False) -> list[str]:
+    """Find names similar to a non-existing path in the same directory."""
+    p = PurePosixPath(system.expand(arg.rstrip("/") or arg))
+    folder = str(p.parent)
+    try:
+        names = [n for n in system.list_dir(folder) if not dirs_only or system.is_dir(str(p.parent / n))]
+    except OSError:
+        return []
+    lower = {n.lower(): n for n in names}
+    matches = difflib.get_close_matches(p.name.lower(), list(lower), n=3, cutoff=0.7)
+    prefix = arg.rstrip("/")[: -len(p.name)] if p.name else ""
+    return [prefix + lower[m] for m in matches]
+
+
+def can_write(system: System, path: str) -> bool:
+    """May the current user create or modify path?"""
+    if system.exists(path):
+        return system.writable(path)
+    folder = PurePosixPath(path).parent
+    while not system.exists(str(folder)) and folder != folder.parent:
+        folder = folder.parent
+    return system.writable(str(folder))
+
+
+def tee_fix(p: Part, op: str, target: str) -> str:
+    tee = "sudo tee -a" if op == ">>" else "sudo tee"
+    return f"`{p.text()} | {tee} {quote(target)}`"
+
+
+def blocked_redirect(system: System, p: Part) -> tuple[str, str] | None:
+    for op, target in p.redirects:
+        if op in (">", ">>", ">|") and target and not can_write(system, system.expand(target)):
+            return op, target
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Checks
+# ---------------------------------------------------------------------------
+
+
+def check_apt_without_sudo(p: Part, status: int, system: System) -> str | None:
+    if p.name in ("apt", "apt-get") and not p.sudo and not system.is_root():
         if p.operands and p.operands[0] in APT_SUBCOMMANDS:
             return (
                 f"Programme installieren/entfernen braucht Admin-Rechte:\n"
@@ -404,30 +375,21 @@ def check_apt_without_sudo(p: Part, status: int) -> str | None:
     return None
 
 
-def check_unknown_package(p: Part, status: int) -> str | None:
-    if p.name not in ("apt", "apt-get") or not (p.sudo or is_root()):
+def check_unknown_package(p: Part, status: int, system: System) -> str | None:
+    if p.name not in ("apt", "apt-get") or not (p.sudo or system.is_root()):
         return None
-    if not p.operands or p.operands[0] != "install" or not shutil.which("apt-cache"):
+    if not p.operands or p.operands[0] != "install":
         return None
     packages = [x for x in p.operands[1:] if "/" not in x and not x.endswith(".deb")]
     for package in packages:
-        try:
-            out = subprocess.run(
-                ["apt-cache", "policy", package], capture_output=True, text=True, timeout=5
-            ).stdout
-        except (OSError, subprocess.TimeoutExpired):
+        out = system.apt_cache("policy", package)
+        if out is None:
             return None
         if "Candidate:" in out and "Candidate: (none)" not in out:
             continue
         # unknown package -> look for similar names
-        suggestions: list[str] = []
-        try:
-            names = subprocess.run(
-                ["apt-cache", "pkgnames", package[:2]], capture_output=True, text=True, timeout=5
-            ).stdout.split()
-            suggestions = difflib.get_close_matches(package, names, n=3, cutoff=0.75)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+        names = (system.apt_cache("pkgnames", package[:2]) or "").split()
+        suggestions = difflib.get_close_matches(package, names, n=3, cutoff=0.75)
         text = f"Ein Paket namens „{package}“ kenne ich nicht."
         if suggestions:
             text += " Meintest du: " + ", ".join(f"`{s}`" for s in suggestions) + "?"
@@ -436,45 +398,45 @@ def check_unknown_package(p: Part, status: int) -> str | None:
     return None
 
 
-def check_sudo_redirect(p: Part, status: int) -> str | None:
-    if not p.sudo or is_root():
+def check_sudo_redirect(p: Part, status: int, system: System) -> str | None:
+    if not p.sudo or system.is_root():
         return None
-    for op, target in p.redirects:
-        if op in (">", ">>", ">|") and target and not can_write(as_path(target)):
-            tee = "sudo tee -a" if op == ">>" else "sudo tee"
-            return (
-                f"`sudo` gilt nicht für `{op}` – das Schreiben in die Datei macht deine Shell ohne Admin-Rechte.\n"
-                f"So geht's: `{p.text()} | {tee} {quote(target)}`"
-            )
+    blocked = blocked_redirect(system, p)
+    if blocked:
+        op, target = blocked
+        return (
+            f"`sudo` gilt nicht für `{op}` – das Schreiben in die Datei macht deine Shell ohne Admin-Rechte.\n"
+            f"So geht's: {tee_fix(p, op, target)}"
+        )
     return None
 
 
-def check_system_path(p: Part, status: int) -> str | None:
-    if p.sudo or is_root():
+def check_system_path(p: Part, status: int, system: System) -> str | None:
+    if p.sudo or system.is_root():
         return None
-    for op, target in p.redirects:
-        if op in (">", ">>", ">|") and target and not can_write(as_path(target)):
-            tee = "sudo tee -a" if op == ">>" else "sudo tee"
-            return (
-                f"In „{target}“ darf nur der Admin schreiben. `sudo` vor dem Befehl hilft bei `{op}` nicht, aber das hier:\n"
-                f"`{p.text()} | {tee} {quote(target)}`"
-            )
+    blocked = blocked_redirect(system, p)
+    if blocked:
+        op, target = blocked
+        return (
+            f"In „{target}“ darf nur der Admin schreiben. `sudo` vor dem Befehl hilft bei `{op}` nicht, aber das hier:\n"
+            f"{tee_fix(p, op, target)}"
+        )
     if p.name not in WRITE_COMMANDS:
         return None
     for arg in p.operands:
-        path = as_path(arg)
-        if path.is_absolute() and not has_wildcards(arg) and not can_write(path):
+        path = system.expand(arg)
+        if path.startswith("/") and not has_wildcards(arg) and not can_write(system, path):
             return f"Dort darf nur der Admin etwas ändern. Mit Admin-Rechten: `sudo {p.text()}`"
     return None
 
 
-def check_cd(p: Part, status: int) -> str | None:
+def check_cd(p: Part, status: int, system: System) -> str | None:
     if p.name != "cd":
         return None
     targets = p.operands
     if len(targets) > 1:
         joined = " ".join(targets)
-        if as_path(joined).is_dir():
+        if system.is_dir(system.expand(joined)):
             return (
                 f"Der Name enthält Leerzeichen. Setz ihn in Anführungszeichen: `cd {quote(joined)}`\n"
                 f"Noch einfacher: die ersten Buchstaben tippen und Tab drücken – bash ergänzt den Rest."
@@ -483,34 +445,34 @@ def check_cd(p: Part, status: int) -> str | None:
     if not targets or has_wildcards(targets[0]):
         return None
     target = targets[0]
-    path = as_path(target)
-    if path.is_file():
+    path = system.expand(target)
+    if system.is_file(path):
         return (
             f"„{target}“ ist eine Datei, kein Ordner.\n"
             f"Anzeigen: `less {quote(target)}`   ·   mit passendem Programm öffnen: `xdg-open {quote(target)}`"
         )
-    if path.is_dir():
-        if not os.access(path, os.X_OK):
+    if system.is_dir(path):
+        if not system.executable(path):
             return f"In „{target}“ darfst du nicht hinein. Inhalt mit Admin-Rechten anzeigen: `sudo ls {quote(target)}`"
         return None
-    similar = similar_names(target, dirs_only=True)
+    similar = similar_names(system, target, dirs_only=True)
     if similar:
         return f"Den Ordner „{target}“ gibt es nicht. Meintest du `cd {quote(similar[0])}`?"
     return f"Den Ordner „{target}“ gibt es nicht. Mit `ls` siehst du, was hier liegt (Tab ergänzt Namen automatisch)."
 
 
-def check_rm_directory(p: Part, status: int) -> str | None:
+def check_rm_directory(p: Part, status: int, system: System) -> str | None:
     if p.name == "rm" and not p.has_option("-r", "-R", "--recursive"):
         for arg in p.operands:
-            if as_path(arg).is_dir():
+            if system.is_dir(system.expand(arg)):
                 return (
                     f"„{arg}“ ist ein Ordner. In den Papierkorb: `gio trash {quote(arg)}`\n"
                     f"Endgültig samt Inhalt löschen: `rm -r {quote(arg)}` (Vorsicht, kein Papierkorb!)"
                 )
     if p.name == "rmdir":
         for arg in p.operands:
-            path = as_path(arg)
-            if path.is_dir() and any(path.iterdir()):
+            path = system.expand(arg)
+            if system.is_dir(path) and system.list_dir(path):
                 return (
                     f"`rmdir` löscht nur leere Ordner, und „{arg}“ ist nicht leer.\n"
                     f"In den Papierkorb: `gio trash {quote(arg)}`   ·   endgültig: `rm -r {quote(arg)}`"
@@ -518,44 +480,44 @@ def check_rm_directory(p: Part, status: int) -> str | None:
     return None
 
 
-def check_cp_directory(p: Part, status: int) -> str | None:
+def check_cp_directory(p: Part, status: int, system: System) -> str | None:
     if p.name != "cp" or p.has_option("-r", "-R", "-a", "--recursive", "--archive"):
         return None
     for arg in p.operands[:-1]:
-        if as_path(arg).is_dir():
+        if system.is_dir(system.expand(arg)):
             return f"„{arg}“ ist ein Ordner. Ordner kopierst du mit `-r`: `cp -r {' '.join(quote(a) for a in p.args)}`"
     return None
 
 
-def check_mkdir_parents(p: Part, status: int) -> str | None:
+def check_mkdir_parents(p: Part, status: int, system: System) -> str | None:
     if p.name != "mkdir" or p.has_option("-p", "--parents"):
         return None
     for arg in p.operands:
-        if not as_path(arg.rstrip("/")).parent.exists():
+        if not system.exists(parent(system.expand(arg.rstrip("/")))):
             return f"Der Ordner darüber existiert noch nicht. Mit `-p` legt mkdir alle Zwischenordner an: `mkdir -p {quote(arg)}`"
     return None
 
 
-def check_run_script(p: Part, status: int) -> str | None:
+def check_run_script(p: Part, status: int, system: System) -> str | None:
     name = p.name
     if status == 126 and "/" in name:
-        path = as_path(name)
-        if path.is_dir():
+        path = system.expand(name)
+        if system.is_dir(path):
             return f"„{name}“ ist ein Ordner. Hinein wechseln: `cd {quote(name)}`"
-        if path.is_file() and not os.access(path, os.X_OK):
+        if system.is_file(path) and not system.executable(path):
             return (
                 f"„{name}“ darf noch nicht ausgeführt werden. Einmalig erlauben: `chmod +x {quote(name)}`\n"
                 f"Danach klappt `{quote(name)}`. (Alternativ ohne chmod: `bash {quote(name)}`)"
             )
-    if status == 127 and "/" not in name and Path(name).is_file():
+    if status == 127 and "/" not in name and system.is_file(name):
         text = f"Programme aus dem aktuellen Ordner startest du mit `./` davor: `./{name}`"
-        if not os.access(name, os.X_OK):
+        if not system.executable(name):
             text += f"\nVorher einmal ausführbar machen: `chmod +x {quote(name)}`"
         return text
     return None
 
 
-def check_suspended(p: Part, status: int) -> str | None:
+def check_suspended(p: Part, status: int, system: System) -> str | None:
     if status == 148:  # 128 + SIGTSTP (Ctrl+Z)
         return (
             "Strg+Z hält ein Programm nur an, es läuft noch im Hintergrund.\n"
@@ -564,14 +526,14 @@ def check_suspended(p: Part, status: int) -> str | None:
     return None
 
 
-def check_git_repo(p: Part, status: int) -> str | None:
+def check_git_repo(p: Part, status: int, system: System) -> str | None:
     if p.name != "git" or not p.operands:
         return None
     if p.operands[0] in ("init", "clone", "config", "help", "version") or p.has_option("-C"):
         return None
-    cwd = Path.cwd()
+    cwd = PurePosixPath(system.cwd())
     for d in (cwd, *cwd.parents):
-        if (d / ".git").exists():
+        if system.exists(str(d / ".git")):
             return None
     return (
         "Hier ist kein Git-Repository. Wechsle in deinen Projektordner (`cd projekt`)\n"
@@ -579,9 +541,9 @@ def check_git_repo(p: Part, status: int) -> str | None:
     )
 
 
-def check_pip(p: Part, status: int) -> str | None:
+def check_pip(p: Part, status: int, system: System) -> str | None:
     is_pip = p.name in ("pip", "pip3") or (p.name.startswith("python") and p.args[:2] == ["-m", "pip"])
-    if not is_pip or "install" not in p.operands or os.environ.get("VIRTUAL_ENV"):
+    if not is_pip or "install" not in p.operands or system.env("VIRTUAL_ENV"):
         return None
     return (
         "Ubuntu schützt sein eigenes Python vor pip. Je nachdem, was du vorhast:\n"
@@ -591,7 +553,7 @@ def check_pip(p: Part, status: int) -> str | None:
     )
 
 
-def check_file_typo(p: Part, status: int) -> str | None:
+def check_file_typo(p: Part, status: int, system: System) -> str | None:
     if p.name not in FILE_COMMANDS:
         return None
     args = p.operands
@@ -602,9 +564,9 @@ def check_file_typo(p: Part, status: int) -> str | None:
     if p.name in ("chmod", "chown"):
         args = args[1:]  # first the mode/owner, then files
     for arg in args:
-        if has_wildcards(arg) or as_path(arg).exists():
+        if has_wildcards(arg) or system.exists(system.expand(arg)):
             continue
-        similar = similar_names(arg)
+        similar = similar_names(system, arg)
         if similar:
             return f"„{arg}“ gibt es nicht. Meintest du „{similar[0]}“?  (Tipp: Tab ergänzt Namen automatisch)"
     return None
@@ -627,7 +589,14 @@ SMART_CHECKS = [
 ]
 
 
-def simple_rules(p: Part, status: int, rules: list[Entry]) -> list[str]:
+# ---------------------------------------------------------------------------
+# Finding hints for a failed command line: smart checks + simple rules.
+# ---------------------------------------------------------------------------
+
+Warn = Callable[[str], None]
+
+
+def simple_rules(p: Part, status: int, rules: list[Entry], warn: Warn) -> list[str]:
     """Rules from errors.txt: a pattern for the command + optional exit codes."""
     hints = []
     text = " ".join(p.words)
@@ -642,88 +611,95 @@ def simple_rules(p: Part, status: int, rules: list[Entry]) -> list[str]:
             if re.search(pattern, text):
                 hints.append(r.values["hint"])
         except re.error:
-            print(f"shell-tips: ungültiges Muster in Regel [{r.title}]: {pattern}", file=sys.stderr)
+            warn(f"shell-tips: ungültiges Muster in Regel [{r.title}]: {pattern}")
     return hints
 
 
-def find_hints(line: str, status: int) -> list[str]:
+def find_hints(line: str, status: int, system: System, rules: list[Entry], warn: Warn) -> list[str]:
     parts = split_line(line)
     if not parts:
         return []
-    rules = load("errors.txt")
     hints: list[str] = []
     # The last part of a line is usually the one that failed.
     for p in reversed(parts):
         for check in SMART_CHECKS:
             try:
-                hint = check(p, status)
+                hint = check(p, status, system)
             except OSError:
                 hint = None
             if hint:
                 hints.append(hint)
-        hints += simple_rules(p, status, rules)
+        hints += simple_rules(p, status, rules, warn)
         if hints:
             break
     return list(dict.fromkeys(hints))[:2]
 
 
-def cmd_check(args: list[str]) -> int:
-    status = 1
-    if len(args) >= 2 and args[0] == "--status":
-        try:
-            status = int(args[1])
-        except ValueError:
-            pass
-        args = args[2:]
-    if args[:1] == ["--"]:
-        args = args[1:]
-    for hint in find_hints(" ".join(args), status):
-        show_hint(hint)
-    return 0
-
-
+# ---------------------------------------------------------------------------
+# Turning results into terminal text. Pure: returns strings, never prints.
+#
+# User-facing text is German on purpose; code and names are English.
 # ---------------------------------------------------------------------------
 
+class Style:
+    def __init__(self, color: bool):
+        self.color = color
 
-def cmd_help() -> int:
-    own = DATA_DIRS[1]
-    print(
-        f"""{_c("1", "shell-tips")} – kleine Hinweise für die bash, komplett offline
+    def __call__(self, code: str, text: str) -> str:
+        return f"\033[{code}m{text}\033[0m" if self.color else text
 
-  {_c("36", "? zip entpacken")}       nachschlagen, wie etwas geht
-  {_c("36", "shell-tips off")} / {_c("36", "shell-tips on")}     Hinweise nach Fehlern ab-/anschalten (für dieses Fenster)
-  {_c("36", "shell-tips help")}       diese Hilfe
+    def commands(self, text: str) -> str:
+        """Text in `backticks` is shown in color (without the backticks)."""
+        return re.sub(r"`([^`]+)`", lambda m: self("36", m.group(1)), text)
+
+
+def format_hint(s: Style, text: str) -> str:
+    lines = text.strip().split("\n")
+    out = [s("1;33", "💡 Tipp:") + " " + s.commands(lines[0])]
+    out += ["         " + s.commands(line) for line in lines[1:]]
+    return "\n".join(out)
+
+
+def format_entry(s: Style, e: Entry) -> str:
+    out = [s("1", "▸ " + e.title)]
+    width = min(max((len(c) for c, _ in e.commands), default=0), 44)
+    for command, explanation in e.commands:
+        if explanation:
+            out.append("    " + s("36", command.ljust(width)) + "   " + s("2", explanation))
+        else:
+            out.append("    " + s("36", command))
+    for line in e.values.get("hint", "").split("\n") if e.values.get("hint") else []:
+        out.append("    " + s("33", "↳ ") + s.commands(line))
+    return "\n".join(out)
+
+
+def format_search(s: Style, query: str, found: list[Entry]) -> str:
+    if not query:
+        return "Frag einfach drauflos, z. B.:  ? zip entpacken   ? speicherplatz   ? programm installieren"
+    if not found:
+        return "\n".join([
+            f"Zu „{query}“ kenne ich noch nichts. Versuch andere Wörter, oder:",
+            "    " + s("36", "apropos stichwort") + "   " + s("2", "durchsucht die (englischen) Handbuchseiten"),
+            "    " + s("36", "shell-tips help") + "     " + s("2", "eigene Einträge hinzufügen"),
+        ])
+    return "\n\n".join(format_entry(s, e) for e in found)
+
+
+def format_help(s: Style, data_dir: str, own_dir: str, version: str) -> str:
+    return f"""{s("1", "shell-tips")} {version} – kleine Hinweise für die bash, komplett offline
+
+  {s("36", "? zip entpacken")}       nachschlagen, wie etwas geht
+  {s("36", "shell-tips off")} / {s("36", "shell-tips on")}     Hinweise nach Fehlern ab-/anschalten (für dieses Fenster)
+  {s("36", "shell-tips help")}       diese Hilfe
 
 Nach einem fehlgeschlagenen Befehl meldet sich shell-tips von selbst, wenn es etwas weiß.
 
-{_c("1", "Eigene Einträge")}
-  Leg Dateien im selben Format wie in {PROGRAM_DIR / "data"} an:
-    {own / "tasks.txt"}    (für ?)
-    {own / "errors.txt"}   (für Hinweise nach Fehlern)
+{s("1", "Eigene Einträge")}
+  Leg Dateien im selben Format wie in {data_dir} an:
+    {own_dir}/tasks.txt    (für ?)
+    {own_dir}/errors.txt   (für Hinweise nach Fehlern)
 
   Beispiel für tasks.txt:
     [Bilder verkleinern]
     keywords = bild foto verkleinern groesse resize
     convert bild.jpg -resize 50% klein.jpg   # braucht: sudo apt install imagemagick"""
-    )
-    return 0
-
-
-def main(argv: list[str]) -> int:
-    if not argv or argv[0] in ("help", "-h", "--help"):
-        return cmd_help()
-    command, rest = argv[0], argv[1:]
-    if rest[:1] == ["--"]:
-        rest = rest[1:]
-    if command == "search":
-        return cmd_search(rest)
-    if command == "check":
-        return cmd_check(rest)
-    return cmd_search(argv)  # "shell-tips zip entpacken" works like "? zip entpacken"
-
-
-if __name__ == "__main__":
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except KeyboardInterrupt:
-        sys.exit(130)

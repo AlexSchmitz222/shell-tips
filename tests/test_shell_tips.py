@@ -1,41 +1,77 @@
 """Tests for shell-tips.  Run with:  python3 -m unittest discover tests"""
 
+import ast
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import shell_tips as tipp  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from shell_tips import core  # noqa: E402
+from shell_tips.cli import data_dirs  # noqa: E402
+from shell_tips.system import LocalSystem, load_entries  # noqa: E402
+
+
+def no_warn(message):
+    raise AssertionError(message)
+
+
+class CoreIsPure(unittest.TestCase):
+    """core.py must not touch the system – that is system.py's job."""
+
+    ALLOWED = {"__future__", "difflib", "re", "shlex", "dataclasses", "pathlib", "typing"}
+
+    def test_imports(self):
+        tree = ast.parse((ROOT / "shell_tips" / "core.py").read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+                if node.module == "pathlib":
+                    self.assertEqual({a.name for a in node.names}, {"PurePosixPath"})
+            else:
+                continue
+            for name in names:
+                self.assertIn(name.split(".")[0], self.ALLOWED, f"core.py imports {name}")
 
 
 class SplitLine(unittest.TestCase):
     def test_sudo_and_redirect(self):
-        (p,) = tipp.split_line("sudo -E echo hallo > /etc/x 2>/dev/null")
+        (p,) = core.split_line("sudo -E echo hallo > /etc/x 2>/dev/null")
         self.assertTrue(p.sudo)
         self.assertEqual(p.words, ["echo", "hallo"])
         self.assertIn((">", "/etc/x"), p.redirects)
 
     def test_multiple_commands(self):
-        parts = tipp.split_line("cd ordner && cat 'a b.txt' | grep x")
+        parts = core.split_line("cd ordner && cat 'a b.txt' | grep x")
         self.assertEqual([p.name for p in parts], ["cd", "cat", "grep"])
         self.assertEqual(parts[1].args, ["a b.txt"])
 
     def test_unclosed_quote(self):
-        self.assertEqual(tipp.split_line("echo 'kaputt")[0].name, "echo")
+        self.assertEqual(core.split_line("echo 'kaputt")[0].name, "echo")
 
     def test_options(self):
-        (p,) = tipp.split_line("rm -rf ordner")
+        (p,) = core.split_line("rm -rf ordner")
         self.assertTrue(p.has_option("-r"))
         self.assertFalse(p.has_option("--recursive"))
 
 
+class DataFile(unittest.TestCase):
+    def test_parse(self):
+        (e,) = core.parse("# c\n[Titel]\nkeywords = a b\nls -l   # lang\nhint = eins\nhint = zwei\n")
+        self.assertEqual(e.title, "Titel")
+        self.assertEqual(e.commands, [("ls -l", "lang")])
+        self.assertEqual(e.values["hint"], "eins\nzwei")
+
+
 class Search(unittest.TestCase):
-    entries = tipp.load("tasks.txt")
+    entries = load_entries("tasks.txt", data_dirs()[:1], no_warn)
 
     def first(self, query):
-        found = tipp.search(query, self.entries)
+        found = core.search(query, self.entries)
         return found[0].title if found else None
 
     def test_examples(self):
@@ -56,7 +92,94 @@ class Search(unittest.TestCase):
         self.assertIsNone(self.first("wie kann ich"))
 
 
-class ErrorHints(unittest.TestCase):
+class FakeSystem:
+    """In-memory System: dirs and files as sets of paths, everything relative to /home/u."""
+
+    def __init__(self, dirs=(), files=(), readonly=(), root=False, apt=None, env=None, cwd="/home/u"):
+        self.dirs = {"/", "/home", "/home/u", *dirs}
+        self.files = set(files)
+        self.readonly = set(readonly)
+        self.root = root
+        self.apt = apt  # dict: args tuple -> output, or None = no apt-cache
+        self.vars = env or {}
+        self.current = cwd
+
+    def _abs(self, path):
+        path = path if path.startswith("/") else f"{self.current}/{path}"
+        return os.path.normpath(path)
+
+    def expand(self, path):
+        return "/home/u" + path[1:] if path.startswith("~") else path
+
+    def exists(self, path):
+        return self.is_dir(path) or self.is_file(path)
+
+    def is_file(self, path):
+        return self._abs(path) in self.files
+
+    def is_dir(self, path):
+        return self._abs(path) in self.dirs
+
+    def list_dir(self, path):
+        base = self._abs(path).rstrip("/") + "/"
+        return [p[len(base):] for p in self.dirs | self.files if p.startswith(base) and "/" not in p[len(base):]]
+
+    def writable(self, path):
+        a = self._abs(path)
+        return not any(a == r or a.startswith(r.rstrip("/") + "/") for r in self.readonly)
+
+    def executable(self, path):
+        return True
+
+    def is_root(self):
+        return self.root
+
+    def cwd(self):
+        return self.current
+
+    def env(self, name):
+        return self.vars.get(name)
+
+    def apt_cache(self, *args):
+        return None if self.apt is None else self.apt.get(args, "")
+
+
+class ChecksWithFakeSystem(unittest.TestCase):
+    def hints(self, line, system, status=1):
+        return "\n".join(core.find_hints(line, status, system, [], no_warn))
+
+    def test_sudo_redirect_into_system_file(self):
+        fs = FakeSystem(dirs={"/etc"}, readonly={"/etc"})
+        self.assertIn("sudo tee -a /etc/x", self.hints("sudo echo hi >> /etc/x", fs))
+        self.assertEqual(self.hints("sudo echo hi >> /etc/x", FakeSystem(dirs={"/etc"}, root=True)), "")
+
+    def test_apt_needs_sudo_unless_root(self):
+        self.assertIn("sudo apt install htop", self.hints("apt install htop", FakeSystem(), 100))
+        self.assertEqual(self.hints("apt install htop", FakeSystem(root=True), 100), "")
+
+    def test_unknown_package(self):
+        apt = {("policy", "htpo"): "htpo:\n  Candidate: (none)\n", ("pkgnames", "ht"): "htop httpie\n"}
+        self.assertIn("Meintest du: `htop`", self.hints("sudo apt install htpo", FakeSystem(apt=apt), 100))
+        self.assertEqual(self.hints("sudo apt install htpo", FakeSystem(apt=None), 100), "")
+
+    def test_pip_in_venv(self):
+        self.assertIn("pipx", self.hints("pip install requests", FakeSystem()))
+        self.assertEqual(self.hints("pip install requests", FakeSystem(env={"VIRTUAL_ENV": "/v"})), "")
+
+    def test_git_outside_repo(self):
+        self.assertIn("git init", self.hints("git status", FakeSystem(dirs={"/home/u/p"}, cwd="/home/u/p")))
+        repo = FakeSystem(dirs={"/home/u/p", "/home/u/.git"}, cwd="/home/u/p")
+        self.assertEqual(self.hints("git status", repo), "")
+
+    def test_tilde_typo(self):
+        fs = FakeSystem(dirs={"/home/u/Downloads"})
+        self.assertIn("cd ~/Downloads", self.hints("cd ~/downloads", fs))
+        self.assertEqual(core.quote("~/Mein Ordner"), "~/'Mein Ordner'")
+
+
+class ErrorHintsOnRealFilesystem(unittest.TestCase):
+    rules = load_entries("errors.txt", data_dirs()[:1], no_warn)
+
     def setUp(self):
         self.old_cwd = os.getcwd()
         self.tmp = tempfile.TemporaryDirectory()
@@ -71,7 +194,7 @@ class ErrorHints(unittest.TestCase):
         self.tmp.cleanup()
 
     def hints(self, line, status=1):
-        return "\n".join(tipp.find_hints(line, status))
+        return "\n".join(core.find_hints(line, status, LocalSystem(), self.rules, no_warn))
 
     def test_cd(self):
         self.assertIn("cd Dokumente", self.hints("cd dokumente"))
@@ -89,11 +212,6 @@ class ErrorHints(unittest.TestCase):
     def test_scripts(self):
         self.assertIn("chmod +x", self.hints("./skript.sh", 126))
         self.assertIn("./skript.sh", self.hints("skript.sh", 127))
-
-    @unittest.skipIf(os.geteuid() == 0, "root has no permission problems")
-    def test_sudo(self):
-        self.assertIn("sudo apt install htop", self.hints("apt install htop", 100))
-        self.assertIn("sudo tee /etc/x", self.hints("sudo echo hi > /etc/x"))
 
     def test_simple_rules(self):
         self.assertIn("clear", self.hints("cls", 127))

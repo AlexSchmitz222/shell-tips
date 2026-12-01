@@ -35,14 +35,23 @@ Es führt nie selbst etwas aus.
 
 ## Installieren
 
+Aus der Release-ZIP (empfohlen):
+
 ```bash
-./install.sh
+unzip releases/shell-tips-v1.0.0.zip -d /tmp
+bash /tmp/shell-tips/install.sh
 ```
 
-Das trägt eine Zeile in `~/.bashrc` ein. Danach ein neues Terminal-Fenster öffnen.
-Wieder entfernen: `./install.sh --uninstall`
+`install.sh` kopiert das Programm nach `~/.local/share/shell-tips/` und trägt eine Zeile in
+`~/.bashrc` ein, die auf diese Kopie zeigt. Das Repo selbst wird danach nicht mehr gebraucht.
+Danach ein neues Terminal-Fenster öffnen.
 
-Ordner verschoben? Einfach `./install.sh` im neuen Ordner noch mal ausführen, der alte Eintrag wird dabei ersetzt.
+Direkt aus dem Repo (testet, packt und installiert die ZIP): `./build.sh install`
+
+Wieder entfernen: `~/.local/share/shell-tips/install.sh --uninstall`
+(nimmt die Zeile aus `~/.bashrc` und löscht `~/.local/share/shell-tips/`).
+
+Ein Update ist dasselbe wie die Installation: neue ZIP entpacken, `install.sh` ausführen.
 
 ## Bedienung
 
@@ -64,24 +73,45 @@ Eigene Einträge im selben Format kommen nach `~/.config/shell-tips/tasks.txt` b
 `~/.config/shell-tips/errors.txt`. Sie werden zusätzlich geladen.
 
 Die klügeren Prüfungen, die im Dateisystem nachsehen, sind Python-Funktionen in
-[shell_tips.py](shell_tips.py) (`check_…`). Eine neue Prüfung ist eine Funktion, die einen
+[shell_tips/core.py](shell_tips/core.py) (`check_…`). Eine neue Prüfung ist eine Funktion, die einen
 Hinweis-Text oder `None` zurückgibt. Danach kommt sie in die Liste `SMART_CHECKS`.
+Aufs System schaut sie nur über das übergebene `system`-Objekt (siehe unten).
 
 ## Wie es funktioniert
 
 - `shell-tips.bash` hängt sich in `PROMPT_COMMAND` ein. Das läuft vor jedem neuen Prompt.
   War der letzte Befehl erfolgreich, passiert nichts. Ist er fehlgeschlagen, fragt
-  es `shell_tips.py` nach einem Hinweis (dauert ca. 50 ms).
+  es `shell-tips.py` nach einem Hinweis (dauert ca. 50 ms).
 - `?` ist ein Alias, der kurz die Dateinamen-Erweiterung abschaltet. So geht auch
   `? wie geht das?` mit Fragezeichen.
 - shell-tips sieht nur den Befehl und seinen Exit-Code, nicht die Fehlermeldung.
   Deshalb prüft es lieber im Dateisystem nach, als zu raten.
 
-## Tests
+## Aufbau
+
+| Datei | Aufgabe |
+|---|---|
+| [shell-tips.bash](shell-tips.bash) | Anbindung an die bash: Hook, `?`-Alias, `shell-tips`-Funktion |
+| [shell-tips.py](shell-tips.py) | Startpunkt, den die bash aufruft |
+| [shell_tips/cli.py](shell_tips/cli.py) | Kommandozeile: liest Argumente, verbindet Adapter und Kern, gibt aus |
+| [shell_tips/core.py](shell_tips/core.py) | die eigentliche Logik: Suche, Zerlegen der Befehlszeile, Prüfungen, Textausgabe. Rein, ohne Zugriff aufs System |
+| [shell_tips/system.py](shell_tips/system.py) | dünner Adapter fürs System: Dateisystem, `apt-cache`, Umgebung, Datendateien |
+
+Der Kern bekommt alles, was er übers System wissen muss, über ein `System`-Objekt.
+Dadurch lassen sich die Prüfungen mit einem Fake-System testen, und Debian/Ubuntu-Spezifisches
+(apt) steckt nur im Adapter.
+
+## Entwickeln, Tests, Releases
 
 ```bash
-python3 -m unittest discover tests
+python3 -m unittest discover tests   # nur Tests
+./build.sh                           # Tests + dist/shell-tips-v<version>.zip
+./build.sh install                   # dazu installieren
+./build.sh release                   # dazu nach releases/ kopieren (zum Committen)
 ```
+
+Für ein neues Release zuerst die Nummer in [VERSION](VERSION) hochzählen,
+bestehende Release-ZIPs werden nicht überschrieben.
 
 ## Ideen für später
 

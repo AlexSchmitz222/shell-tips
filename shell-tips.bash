@@ -1,7 +1,7 @@
 # shell-tips – hints for bash beginners
 #
 # Load it with one line in ~/.bashrc (install.sh does that for you):
-#     source "/path/to/shell-tips/shell-tips.bash"
+#     source "$HOME/.local/share/shell-tips/shell-tips.bash"
 #
 # Provides:
 #     ? zip entpacken      – look up how to do something, offline
@@ -14,7 +14,7 @@
 SHELL_TIPS_DIR="${SHELL_TIPS_DIR:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")}"
 __shell_tips_last_nr=""
 
-# Runs before every prompt. If the last command failed, ask shell_tips.py for a hint.
+# Runs before every prompt. If the last command failed, ask shell-tips.py for a hint.
 __shell_tips_hook() {
     local status=$?
     local line nr cmd
@@ -40,7 +40,7 @@ __shell_tips_hook() {
     esac
     [[ -n $SHELL_TIPS_OFF ]] && return $status
 
-    python3 "$SHELL_TIPS_DIR/shell_tips.py" check --status "$status" -- "$cmd"
+    python3 "$SHELL_TIPS_DIR/shell-tips.py" check --status "$status" -- "$cmd"
     return $status
 }
 
@@ -52,7 +52,7 @@ fi
 # "?" is a filename wildcard in bash. The alias briefly disables globbing
 # (set -f) so that "? wie geht das?" is not expanded.
 __shell_tips_ask() {
-    python3 "$SHELL_TIPS_DIR/shell_tips.py" search -- "$@"
+    python3 "$SHELL_TIPS_DIR/shell-tips.py" search -- "$@"
     local status=$?
     set +f
     return $status
@@ -63,6 +63,6 @@ shell-tips() {
     case $1 in
         off) SHELL_TIPS_OFF=1; echo "shell-tips: Hinweise nach Fehlern sind aus (shell-tips on schaltet sie wieder ein)." ;;
         on)  unset SHELL_TIPS_OFF; echo "shell-tips: Hinweise nach Fehlern sind an." ;;
-        *)   python3 "$SHELL_TIPS_DIR/shell_tips.py" "$@" ;;
+        *)   python3 "$SHELL_TIPS_DIR/shell-tips.py" "$@" ;;
     esac
 }
