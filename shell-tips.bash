@@ -65,8 +65,18 @@ alias '?'='set -f; __shell_tips_ask'
 # The picker gets the line and cursor, and gives the new ones back on fd 3 –
 # its screen goes straight to the terminal. Nothing is executed.
 __shell_tips_pick() {
-    local out
-    out=$(python3 "$SHELL_TIPS_DIR/shell-tips.py" pick --point "$READLINE_POINT" -- "$READLINE_LINE" 3>&1 1>/dev/tty) || return 0
+    local out status saved
+    # Safety net: remember the terminal settings and always put them back, even
+    # if the picker crashes or gets killed – otherwise typing could stay invisible.
+    saved=$(stty -g < /dev/tty 2> /dev/null)
+    out=$(python3 "$SHELL_TIPS_DIR/shell-tips.py" pick --point "$READLINE_POINT" -- "$READLINE_LINE" 3>&1 1>/dev/tty)
+    status=$?
+    [[ -n $saved ]] && stty "$saved" < /dev/tty 2> /dev/null
+    if ((status > 1)); then
+        printf '\e[?1049l' > /dev/tty # killed: leave the full-screen view curses had opened
+    fi
+    printf '\e[?25h' > /dev/tty # cursor visible again
+    ((status == 0)) || return 0
     [[ $out == *$'\n'* ]] || return 0
     READLINE_POINT=${out%%$'\n'*}
     READLINE_LINE=${out#*$'\n'}

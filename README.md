@@ -73,6 +73,10 @@ Was die Liste zeigt, hängt davon ab, was schon in der Zeile steht:
 Mit Esc landet die Zeile wieder in der Eingabe, **ausgeführt wird nichts**. Du ergänzt, was
 fehlt, und drückst selbst Enter. Strg+C bricht ab und lässt die Zeile, wie sie war.
 
+Sollte das Terminal danach doch einmal nichts mehr anzeigen (etwa weil die Auswahl hart
+beendet wurde): blind `reset` tippen und Enter drücken. shell-tips stellt den Zustand des
+Terminals nach der Auswahl aber selbst wieder her.
+
 Vorschläge, die schon *während* des Tippens unter der Zeile erscheinen (wie in der fish-Shell),
 kann bash von sich aus nicht. Deshalb gibt es sie auf Abruf mit Strg+Leertaste.
 
@@ -97,7 +101,7 @@ Es führt nie selbst etwas aus (zum Erklären liest es nur die Handbuchseite, es
 Aus der Release-ZIP (empfohlen):
 
 ```bash
-unzip releases/shell-tips-v1.3.0.zip -d /tmp
+unzip releases/shell-tips-v1.3.1.zip -d /tmp
 bash /tmp/shell-tips/install.sh
 ```
 

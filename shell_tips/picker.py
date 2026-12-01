@@ -8,6 +8,7 @@ and puts the result back into it – nothing is ever executed.
 from __future__ import annotations
 
 import curses
+import signal
 import textwrap
 from dataclasses import dataclass, field
 from typing import Callable
@@ -216,5 +217,12 @@ def run(st: State, choose: Chooser, color: bool) -> tuple[str, int] | None:
                 st.selected = 0
                 st.refilter()
 
+    # Ended from outside (window closed, kill): leave through curses.wrapper,
+    # which puts the terminal back the way it was.
+    def stop(signum, frame):
+        raise SystemExit(128 + signum)
+
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, stop)
     curses.set_escdelay(25)
     return curses.wrapper(main)
