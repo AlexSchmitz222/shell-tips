@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """shell-tips – hints for bash beginners, fully offline.
 
 Layout:

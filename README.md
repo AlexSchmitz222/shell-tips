@@ -101,7 +101,7 @@ Es führt nie selbst etwas aus (zum Erklären liest es nur die Handbuchseite, es
 Aus der Release-ZIP (empfohlen):
 
 ```bash
-unzip releases/shell-tips-v1.3.1.zip -d /tmp
+unzip releases/shell-tips-v1.3.2.zip -d /tmp
 bash /tmp/shell-tips/install.sh
 ```
 
@@ -109,7 +109,7 @@ bash /tmp/shell-tips/install.sh
 `~/.bashrc` ein, die auf diese Kopie zeigt. Das Repo selbst wird danach nicht mehr gebraucht.
 Danach ein neues Terminal-Fenster öffnen.
 
-Direkt aus dem Repo (testet, packt und installiert die ZIP): `./build.sh install`
+Direkt aus dem Repo (testet, packt und installiert die ZIP): `tools/build.sh install`
 
 Wieder entfernen: `~/.local/share/shell-tips/install.sh --uninstall`
 (nimmt die Zeile aus `~/.bashrc` und löscht `~/.local/share/shell-tips/`).
@@ -182,14 +182,16 @@ Dadurch lassen sich die Prüfungen mit einem Fake-System testen, und Debian/Ubun
 ## Entwickeln, Tests, Releases
 
 ```bash
-python3 -m unittest discover tests   # nur Tests
-./build.sh                           # Tests + dist/shell-tips-v<version>.zip
-./build.sh install                   # dazu installieren
-./build.sh release                   # dazu nach releases/ kopieren (zum Committen)
+tools/build.sh                       # Tests (wie tools/build.sh test)
+tools/build.sh pack                  # Tests + dist/shell-tips-v<version>.zip
+tools/build.sh install               # dazu installieren
+tools/build.sh release               # dazu nach releases/ kopieren (zum Committen)
 ```
 
-Für ein neues Release zuerst die Nummer in [VERSION](VERSION) hochzählen,
-bestehende Release-ZIPs werden nicht überschrieben.
+Für ein neues Release zuerst die Nummer in [VERSION](VERSION) hochzählen und in
+[CHANGELOG.md](CHANGELOG.md) einen Abschnitt dafür anlegen, dann `tools/build.sh release`,
+als `Release <version>` committen und `v<version>` taggen. Bestehende Release-ZIPs werden
+nicht überschrieben.
 
 ## Ideen für später
 

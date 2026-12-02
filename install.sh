@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
 # Installs shell-tips for the current user:
 #   copies the program to ~/.local/share/shell-tips and adds one line to ~/.bashrc.
 # Run it from an unpacked release ZIP (or the repo). Remove again with: ./install.sh --uninstall

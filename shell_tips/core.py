@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Pure logic of shell-tips.
 
 Nothing in here touches the system: no os, sys, subprocess or file access.

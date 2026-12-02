@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 # shell-tips – hints for bash beginners
 #
 # Load it with one line in ~/.bashrc (install.sh does that for you):

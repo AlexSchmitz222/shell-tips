@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Adapter for the local Linux system (Debian/Ubuntu: uses apt-cache).
 
 This is the only place that touches the filesystem, the environment and other

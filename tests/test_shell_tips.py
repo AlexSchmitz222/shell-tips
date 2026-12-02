@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Tests for shell-tips.  Run with:  python3 -m unittest discover tests"""
 
 import ast

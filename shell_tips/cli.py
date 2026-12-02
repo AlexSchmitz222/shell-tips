@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Command-line frontend: reads argv, wires the local adapter into the core, prints.
 
     shell-tips search zip entpacken        look something up (short form: ? zip entpacken)
