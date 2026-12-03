@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Tests for shell-tips.  Run with:  python3 -m unittest discover tests"""
+"""Tests for shell-tips, in both languages.  Run with:  python3 -m unittest discover tests"""
 
 import ast
 import os
@@ -10,13 +10,39 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from shell_tips import core  # noqa: E402
-from shell_tips.cli import data_dirs  # noqa: E402
-from shell_tips.system import LocalSystem, load_entries  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools"))
+import i18n  # noqa: E402
+from shell_tips import cli, core  # noqa: E402
+from shell_tips.system import LocalSystem, load_entries, load_translation  # noqa: E402
+
+DATA = ROOT / "data"
+GERMAN = i18n.translations(ROOT / "po" / "de.po")
 
 
 def no_warn(message):
     raise AssertionError(message)
+
+
+def use_language(lang):
+    """Install the translation like cli.setup_language, but straight from po/<lang>.po."""
+    core.set_translation(str if lang == "en" else lambda text: GERMAN.get(text, text))
+
+
+def tasks(lang):
+    """The knowledge base as the program loads it: chosen language, searchable in both."""
+    primary = load_entries("tasks.txt", [DATA / lang], no_warn)
+    secondary = load_entries("tasks.txt", [DATA / core.other_language(lang)], no_warn)
+    return core.merge_languages(primary, secondary)
+
+
+class InGerman(unittest.TestCase):
+    """Tests whose texts are checked in German."""
+
+    def setUp(self):
+        use_language("de")
+
+    def tearDown(self):
+        use_language("en")
 
 
 class CoreIsPure(unittest.TestCase):
@@ -68,8 +94,86 @@ class DataFile(unittest.TestCase):
         self.assertEqual(e.values["hint"], "eins\nzwei")
 
 
+class Language(unittest.TestCase):
+    def test_setting_wins(self):
+        self.assertEqual(core.choose_language("de", ["en_US.UTF-8"]), "de")
+        self.assertEqual(core.choose_language("en", ["de_DE.UTF-8"]), "en")
+
+    def test_system_language(self):
+        self.assertEqual(core.choose_language("system", [None, None, None, "de_DE.UTF-8"]), "de")
+        self.assertEqual(core.choose_language("system", ["en:en_GB.UTF-8", None, None, "de_DE.UTF-8"]), "en")
+        self.assertEqual(core.choose_language("system", ["fr_FR:de_DE", None]), "de")  # first supported one
+        self.assertEqual(core.choose_language("system", ["fr_FR.UTF-8", "C"]), "en")  # nothing fits: English
+        self.assertEqual(core.choose_language("kaputt", []), "en")
+
+    def test_other_language(self):
+        self.assertEqual(core.other_language("de"), "en")
+        self.assertEqual(core.other_language("en"), "de")
+
+
+class Translations(unittest.TestCase):
+    def tearDown(self):
+        use_language("en")
+
+    def test_every_text_is_translated(self):
+        missing = [e["msgid"] for e in i18n.extract() if e["msgid"] not in GERMAN]
+        self.assertEqual(missing, [])
+
+    def test_compiled_catalog_is_used(self):
+        # Round trip through the built-in .mo writer and Python's gettext, as installed.
+        with tempfile.TemporaryDirectory() as tmp:
+            _header, entries = i18n.parse_po(ROOT / "po" / "de.po")
+            i18n.write_mo(Path(tmp) / "shell_tips/locale/de/LC_MESSAGES/shell-tips.mo",
+                          "Content-Type: text/plain; charset=UTF-8\n", entries)
+            translate = load_translation(Path(tmp), "de")
+        self.assertEqual(translate("Switches"), "Schalter")
+        self.assertEqual(translate("💡 Tip:"), "💡 Tipp:")
+        self.assertEqual(translate("not a known text"), "not a known text")
+        self.assertIs(load_translation(Path(tmp), "en"), str)
+
+    def test_greeting_in_both_languages(self):
+        s = core.Style(color=False)
+        self.assertIn("shell-tips is running", cli.greeting_line(s))
+        self.assertIn("Ctrl+Space", cli.greeting_line(s))
+        use_language("de")
+        self.assertIn("shell-tips läuft", cli.greeting_line(s))
+        self.assertIn("Strg+Leertaste", cli.greeting_line(s))
+
+
+class KnowledgeBase(unittest.TestCase):
+    """data/de and data/en hold the same entries, linked by id, in the same order."""
+
+    def ids(self, lang, name):
+        entries = load_entries(name, [DATA / lang], no_warn)
+        return [e.values.get("id") for e in entries]
+
+    def test_tasks_match(self):
+        de, en = self.ids("de", "tasks.txt"), self.ids("en", "tasks.txt")
+        self.assertNotIn(None, de, "every task needs an id")
+        self.assertEqual(len(set(de)), len(de), "ids must be unique")
+        self.assertEqual(de, en)
+
+    def test_same_commands(self):
+        for name in ("tasks.txt", "errors.txt"):
+            de = load_entries(name, [DATA / "de"], no_warn)
+            en = load_entries(name, [DATA / "en"], no_warn)
+            self.assertEqual(len(de), len(en), name)
+            for a, b in zip(de, en):
+                with self.subTest(file=name, entry=b.title):
+                    self.assertEqual(len(a.commands), len(b.commands))
+                    for key in ("command", "status"):
+                        self.assertEqual(a.values.get(key), b.values.get(key))
+
+    def test_merge_keeps_entries_of_one_language(self):
+        de = core.parse("[Eins]\nid = one\nkeywords = eins\n[Nur deutsch]\nid = de-only\n")
+        en = core.parse("[One]\nid = one\nkeywords = first\n[Only English]\nid = en-only\n")
+        merged = core.merge_languages(de, en)
+        self.assertEqual([e.title for e in merged], ["Eins", "Nur deutsch", "Only English"])
+        self.assertIn("first", merged[0].search_text)
+
+
 class Search(unittest.TestCase):
-    entries = load_entries("tasks.txt", data_dirs()[:1], no_warn)
+    entries = tasks("de")
 
     def first(self, query):
         found = core.search(query, self.entries)
@@ -102,25 +206,80 @@ class Search(unittest.TestCase):
         self.assertIn("Hilfe zu einem Befehl", titles)
         self.assertNotIn(own, [e.title for e in core.search("computer ausschalten", self.entries)])
 
+    def test_english_words_find_german_entries(self):
+        self.assertEqual(self.first("extract zip"), "ZIP-Datei entpacken")
+        self.assertEqual(self.first("free disk space"), "Freien Speicherplatz anzeigen")
+
+
+class SearchInEnglish(unittest.TestCase):
+    entries = tasks("en")
+
+    def first(self, query):
+        found = core.search(query, self.entries)
+        return found[0].title if found else None
+
+    def test_examples(self):
+        cases = {
+            "extract zip": "Extract a ZIP file",
+            "how do i extract a tar.gz file": "Extract tar.gz / tar.xz",
+            "disk full": "Show free disk space",
+            "file permissions": "Show and understand permissions",
+            "installing a program": "Install a program",
+            "kill process": "Stop a program that hangs",
+        }
+        for query, title in cases.items():
+            with self.subTest(query=query):
+                self.assertEqual(self.first(query), title)
+
+    def test_german_words_find_english_entries(self):
+        self.assertEqual(self.first("zip entpacken"), "Extract a ZIP file")
+        self.assertEqual(self.first("festplatte voll"), "Show free disk space")
+
+    def test_nonsense(self):
+        self.assertIsNone(self.first("xyzzy blubb"))
+        self.assertIsNone(self.first("how can i"))
+
+    def test_help_about_shell_tips_is_findable(self):
+        self.assertEqual(self.first("shell-tips"), "shell-tips: help for this helper")
+
 
 class SearchText(unittest.TestCase):
     s = core.Style(color=False)
+    COMMANDS = ("shell-tips search", "shell-tips off", "shell-tips on", "shell-tips check --status",
+                "shell-tips language de|en|system", "shell-tips greeting off", "shell-tips greeting on",
+                "NO_COLOR", "shell-tips help", "--help", "/opt/st/install.sh --uninstall")
+
+    def tearDown(self):
+        use_language("en")
+
+    def help(self, lang, setting):
+        return core.format_help(self.s, "/opt/st", "/home/u/.config/shell-tips", "9", lang, setting)
 
     def test_bare_question_mark_points_to_help(self):
         for raw in ("", "  ", "?", "? ?"):
             with self.subTest(raw=raw):
                 self.assertEqual(core.clean_query(raw), "")
         self.assertIn("shell-tips help", core.format_search(self.s, "", []))
+        self.assertIn("? extract zip", core.format_search(self.s, "", []))
 
     def test_help_lists_every_command(self):
-        text = core.format_help(self.s, "/opt/st", "/home/u/.config/shell-tips", "9")
-        for command in ("? stichworte", "shell-tips search", "shell-tips off", "shell-tips on",
-                        "shell-tips check --status", "shell-tips greeting off", "shell-tips greeting on",
-                        "NO_COLOR", "shell-tips help", "--help", "/opt/st/install.sh --uninstall"):
+        text = self.help("en", "system")
+        for command in ("? keywords", "Ctrl+Space", "/opt/st/data/en", *self.COMMANDS):
+            with self.subTest(command=command):
+                self.assertIn(command, text)
+        self.assertIn("system language = English", text)
+
+    def test_help_in_german(self):
+        use_language("de")
+        text = self.help("de", "de")
+        for command in ("? stichwörter", "Strg+Leertaste", "Sprache (jetzt: Deutsch)", "/opt/st/data/de",
+                        *self.COMMANDS):
             with self.subTest(command=command):
                 self.assertIn(command, text)
 
     def test_nothing_found_points_to_help(self):
+        self.assertIn("help for shell-tips", core.format_search(self.s, "xyzzy", []))
+        use_language("de")
         self.assertIn("Hilfe zu shell-tips", core.format_search(self.s, "xyzzy", []))
 
 
@@ -137,8 +296,8 @@ class FakeSystem:
         self.vars = env or {}
         self.current = cwd
         self.commands = set(commands)
-        self.manuals = manuals or {}  # name -> (text, german)
-        self.apropos_out = apropos_out
+        self.manuals = manuals or {}  # name -> (text, language of the page)
+        self.apropos_out = apropos_out  # text, or {lang: text}
         self.apropos_calls = []
 
     def _abs(self, path):
@@ -183,18 +342,21 @@ class FakeSystem:
     def is_command(self, name):
         return name in self.commands
 
-    def manual(self, name):
-        return self.manuals.get(name)
+    def manual(self, name, lang):
+        found = self.manuals.get(name)
+        return found if found and found[1] == lang else None
 
-    def has_german_manuals(self):
+    def has_manuals(self, lang):
         return True
 
-    def apropos(self, words):
-        self.apropos_calls.append(words)
+    def apropos(self, words, lang):
+        self.apropos_calls.append((words, lang))
+        if isinstance(self.apropos_out, dict):
+            return self.apropos_out.get(lang, "")
         return self.apropos_out
 
 
-class ChecksWithFakeSystem(unittest.TestCase):
+class ChecksWithFakeSystem(InGerman):
     def hints(self, line, system, status=1):
         return "\n".join(core.find_hints(line, status, system, [], no_warn))
 
@@ -225,6 +387,12 @@ class ChecksWithFakeSystem(unittest.TestCase):
         fs = FakeSystem(dirs={"/home/u/Downloads"})
         self.assertIn("cd ~/Downloads", self.hints("cd ~/downloads", fs))
         self.assertEqual(core.quote("~/Mein Ordner"), "~/'Mein Ordner'")
+
+    def test_english(self):
+        use_language("en")
+        apt = {("policy", "htpo"): "htpo:\n  Candidate: (none)\n", ("pkgnames", "ht"): "htop httpie\n"}
+        self.assertIn("Did you mean: `htop`", self.hints("sudo apt install htpo", FakeSystem(apt=apt), 100))
+        self.assertIn("needs admin rights", self.hints("apt install htop", FakeSystem(), 100))
 
 
 # Small copies of how `man -P cat` renders pages (groff, mandoc/ssh style, apt style).
@@ -307,7 +475,7 @@ APT 3.0                           2025                              APT(8)
 
 
 class ManPages(unittest.TestCase):
-    tar = core.parse_manpage(TAR_PAGE, "tar", True)
+    tar = core.parse_manpage(TAR_PAGE, "tar", "de")
 
     def option(self, page, flag):
         o = page.find(flag)
@@ -317,7 +485,7 @@ class ManPages(unittest.TestCase):
     def test_header(self):
         self.assertEqual(self.tar.summary, "ein Archivierungswerkzeug")
         self.assertTrue(self.tar.synopsis.startswith("tar {A|c|"))
-        self.assertEqual(core.parse_manpage(SSH_PAGE, "ssh", True).summary, "OpenSSH-Client zur Anmeldung in der Ferne")
+        self.assertEqual(core.parse_manpage(SSH_PAGE, "ssh", "de").summary, "OpenSSH-Client zur Anmeldung in der Ferne")
 
     def test_options_and_groups(self):
         self.assertEqual([o.flags[0] for o in self.tar.options], ["-c", "-x", "-f", "-z", "--occurrence", "-v", "--help"])
@@ -334,14 +502,14 @@ class ManPages(unittest.TestCase):
         self.assertFalse(self.option(self.tar, "--occurrence").takes_arg)  # [=N] is optional
 
     def test_ssh_style(self):
-        ssh = core.parse_manpage(SSH_PAGE, "ssh", True)
+        ssh = core.parse_manpage(SSH_PAGE, "ssh", "de")
         self.assertEqual(self.option(ssh, "-4").full(), "Erzwingt IPv4.")
         self.assertEqual(self.option(ssh, "-K").full(), "Aktiviert GSSAPI.")
         self.assertEqual(len(self.option(ssh, "-L").tags), 2)
         self.assertTrue(self.option(ssh, "-p").takes_arg)
 
     def test_apt_style(self):
-        apt = core.parse_manpage(APT_PAGE, "apt", True)
+        apt = core.parse_manpage(APT_PAGE, "apt", "de")
         self.assertEqual(self.option(apt, "--help").flags, ["-h", "--help"])
         self.assertEqual(self.option(apt, "-c").full(), "Konfigurationsdatei angeben")
 
@@ -349,7 +517,7 @@ class ManPages(unittest.TestCase):
         text = ("CRONTAB(1)    x    CRONTAB(1)\n\nBESCHREIBUNG\n"
                 "       Falls die Option -u angegeben ist, bezeichnet sie den Benutzer.\n\n"
                 "       Mit der Option -l wird die Crontab angezeigt.\n\nx   2024   CRONTAB(1)\n")
-        page = core.parse_manpage(text, "crontab", True)
+        page = core.parse_manpage(text, "crontab", "de")
         self.assertEqual([o.flags for o in page.options], [["-u"], ["-l"]])
         self.assertEqual(page.find("-l").full(), "Mit der Option -l wird die Crontab angezeigt.")
 
@@ -405,14 +573,15 @@ passwd (5)           - die Passwortdatei
         self.assertEqual(core.apropos_words("wie kann ich partitionen formatieren?"), ["partitio", "formati"])  # stems match as part of a word
 
 
-class Answer(unittest.TestCase):
+class Answer(InGerman):
     s = core.Style(color=False)
     tasks = core.parse("[ZIP-Datei entpacken]\nkeywords = zip entpacken\nunzip datei.zip\n"
                        "[Archiv packen]\nkeywords = tar archiv packen\ntar -czf a.tar.gz ordner/\n")
 
-    def ask(self, query, **kw):
-        fs = FakeSystem(commands={"tar", "zip"}, manuals={"tar": (TAR_PAGE, True)}, **kw)
-        return core.answer(self.s, query, self.tasks, fs, 100), fs
+    def ask(self, query, lang="de", **kw):
+        kw.setdefault("manuals", {"tar": (TAR_PAGE, "de")})
+        fs = FakeSystem(commands={"tar", "zip"}, **kw)
+        return core.answer(self.s, query, self.tasks, fs, 100, lang), fs
 
     def test_explains_used_options(self):
         (text, code), _ = self.ask("tar -xzf a.tar.gz")
@@ -425,14 +594,20 @@ class Answer(unittest.TestCase):
         (text, _), _ = self.ask("tar")
         self.assertIn("Betriebsmodus", text)
         self.assertIn("-c, --create", text)
-        self.assertIn("Anleitungen dazu: ? Archiv packen", text)
+        self.assertIn("Passende Anleitungen: ? Archiv packen", text)
         self.assertIn("man -L de tar", text)
 
     def test_english_page_is_marked(self):
-        fs = FakeSystem(commands={"tar"}, manuals={"tar": (TAR_PAGE, False)})
-        text, _ = core.answer(self.s, "tar", [], fs, 100)
+        (text, _), _ = self.ask("tar", manuals={"tar": (TAR_PAGE, "en")})
         self.assertIn("nur eine englische Handbuchseite", text)
-        self.assertIn("man tar", text)
+        self.assertIn("man -L en tar", text)
+
+    def test_english_answer_falls_back_to_german_page(self):
+        use_language("en")
+        (text, _), _ = self.ask("tar -xzf a.tar.gz", lang="en")
+        self.assertIn("There is only a German man page", text)
+        self.assertIn("-f a.tar.gz   also: --file", text)
+        self.assertIn("man -L de tar", text)
 
     def test_task_search_unchanged(self):
         (text, code), fs = self.ask("zip entpacken")
@@ -446,9 +621,15 @@ class Answer(unittest.TestCase):
         (text, code), _ = self.ask("xyzzy")
         self.assertEqual(code, 1)
 
+    def test_apropos_tries_the_other_language(self):
+        out = {"de": "", "en": "ncal (1)             - displays a calendar and the date of Easter\n"}
+        (text, code), fs = self.ask("easter", apropos_out=out)
+        self.assertIn("ncal", text)
+        self.assertEqual([lang for _words, lang in fs.apropos_calls], ["de", "en"])
+
 
 class Picker(unittest.TestCase):
-    tar = core.parse_manpage(TAR_PAGE, "tar", True)
+    tar = core.parse_manpage(TAR_PAGE, "tar", "de")
 
     def test_line_context(self):
         self.assertEqual(core.line_context("", 0).mode, "commands")
@@ -493,10 +674,11 @@ class Picker(unittest.TestCase):
         self.assertEqual([i.label for i in core.filter_items(items, "verzeichnis auflisten")], ["ls"])
 
 
-class ErrorHintsOnRealFilesystem(unittest.TestCase):
-    rules = load_entries("errors.txt", data_dirs()[:1], no_warn)
+class ErrorHintsOnRealFilesystem(InGerman):
+    rules = load_entries("errors.txt", [DATA / "de"], no_warn)
 
     def setUp(self):
+        super().setUp()
         self.old_cwd = os.getcwd()
         self.tmp = tempfile.TemporaryDirectory()
         os.chdir(self.tmp.name)
@@ -508,9 +690,10 @@ class ErrorHintsOnRealFilesystem(unittest.TestCase):
     def tearDown(self):
         os.chdir(self.old_cwd)
         self.tmp.cleanup()
+        super().tearDown()
 
-    def hints(self, line, status=1):
-        return "\n".join(core.find_hints(line, status, LocalSystem(), self.rules, no_warn))
+    def hints(self, line, status=1, rules=None):
+        return "\n".join(core.find_hints(line, status, LocalSystem(), rules or self.rules, no_warn))
 
     def test_cd(self):
         self.assertIn("cd Dokumente", self.hints("cd dokumente"))
@@ -536,6 +719,13 @@ class ErrorHintsOnRealFilesystem(unittest.TestCase):
     def test_no_hint_without_reason(self):
         self.assertEqual(self.hints("grep foo"), "")
         self.assertEqual(self.hints("cat gibtsnicht_und_nichts_aehnliches"), "")
+
+    def test_english(self):
+        use_language("en")
+        self.assertIn("is a file, not a folder", self.hints("cd notizen.txt"))
+        self.assertIn("'Mein Ordner'", self.hints("cd Mein Ordner"))
+        rules = load_entries("errors.txt", [DATA / "en"], no_warn)
+        self.assertIn("clear", self.hints("cls", 127, rules))
 
 
 if __name__ == "__main__":

@@ -3,3 +3,4 @@ dist/
 !releases/*.zip
 __pycache__/
 *.py[cod]
+shell_tips/locale/

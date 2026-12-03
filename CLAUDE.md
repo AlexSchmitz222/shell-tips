@@ -1,14 +1,12 @@
 # shell-tips – Hinweise für Claude
 
-## Offen: voll zweisprachig machen (Englisch + Deutsch)
+## Sprachen (seit 1.4.0)
 
-Nach den globalen Regeln (`~/.claude/CLAUDE.md`) ist die Projektsprache Englisch, Deutsch gibt es nur als Übersetzung. shell-tips ist bisher ein rein deutsches Werkzeug. Das ist eine **bewusst offene Ausnahme**, bis dieser Umbau in diesem Projekt angestoßen wird (Entscheidung vom 2026-12-02). Bis dahin bleiben die Ausgaben des Werkzeugs, die Wissensbasis und die README deutsch. Neue Dateien, Code-Kommentare, CHANGELOG und Commit-Nachrichten sind schon jetzt englisch.
+shell-tips ist zweisprachig (Englisch + Deutsch), wie es die globalen Regeln (`~/.claude/CLAUDE.md`) verlangen. Die frühere Ausnahme „nur Deutsch“ ist damit erledigt (umgesetzt am 2026-12-03).
 
-Was der Umbau umfasst:
-
-- **Meldungen:** Alle Texte des Werkzeugs (`shell_tips/*.py`, `shell-tips.bash`, `install.sh`) als englische Quelltexte mit gettext, dazu Deutsch als `po/de.po`.
-- **Sprachwahl:** Die Sprache ist wählbar, unabhängig von der des Systems: Systemsprache oder jede mitgelieferte Übersetzung, z. B. `shell-tips language de|en|system`.
-- **Wissensbasis je Sprache:** `data/tasks.txt` und `data/errors.txt` gibt es pro Sprache. Die Stichwörter bleiben in beiden Sprachen suchbar.
-- **Suche in beiden Sprachen:** Die Sprachlogik in `core.py` (Wortendungen, Füllwörter) muss Englisch und Deutsch können. Bei Man-Pages und `apropos` wird die gewählte Sprache bevorzugt, ersatzweise die andere.
-- **Begleitende Texte:** README auf Englisch. Die Tests decken beide Sprachen ab.
-- **Version:** Das ist ein neues Feature, also eine neue Minor-Version.
+- **Meldungen:** Alle Texte sind englische Quelltexte. In Python stehen sie in `_("…")` (aus `core.py`). In `shell-tips.bash` und `install.sh` laufen sie über `__shell_tips_say "…"` bzw. `say "…"`, das `shell-tips.py say` aufruft. Platzhalter: in Python benannt (`{name}` + `.format`), in Bash positionell (`{}`).
+- **Übersetzungen:** `po/de.po`, gepflegt mit `tools/i18n.py extract|update|check|compile`. Die `.mo` landet in `shell_tips/locale/` (ignoriert, von `tools/build.sh` kompiliert und mitgepackt). Ein neuer Text braucht immer auch die deutsche Übersetzung, sonst schlägt `i18n.py check` fehl.
+- **Sprachwahl:** `shell-tips language de|en|system`, gespeichert in `~/.config/shell-tips/language`. Entschieden wird in `core.choose_language`.
+- **Wissensbasis:** `data/<sprache>/tasks.txt` und `errors.txt`. Einträge sind über `id = …` verknüpft und stehen in beiden Sprachen in derselben Reihenfolge mit denselben Befehlen (ein Test prüft das). Wer einen Eintrag ändert oder hinzufügt, macht das in beiden Sprachen.
+- **Handbuchseiten/apropos:** zuerst in der gewählten Sprache, sonst in der anderen (`man -L`, `apropos -L`).
+- **Tests:** decken beide Sprachen ab. Deutsche Texte werden über `po/de.po` geprüft (`use_language("de")` in den Tests).

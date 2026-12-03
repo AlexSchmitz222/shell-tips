@@ -5,7 +5,9 @@ Nothing in here touches the system: no os, sys, subprocess or file access.
 Everything platform-specific comes in through the System protocol; system.py
 implements it for the local machine, tests use a fake.
 
-User-facing text is German on purpose; code and names are English.
+Every text for the user is English source text in _(). The adapter loads the
+gettext catalog of the chosen language (po/<lang>.po) and hands it in with
+set_translation(); which language that is, is decided here (choose_language).
 """
 
 from __future__ import annotations
@@ -17,6 +19,47 @@ import textwrap
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Callable, Protocol
+
+# ---------------------------------------------------------------------------
+# Languages and translation
+# ---------------------------------------------------------------------------
+
+LANGUAGES = ("en", "de")  # "en" is the source language; the others have po/<lang>.po
+LANGUAGE_SETTINGS = ("system", *LANGUAGES)
+
+_translate: Callable[[str], str] = str
+
+
+def set_translation(translate: Callable[[str], str]) -> None:
+    """Install the translation for all texts (str = English, the source language)."""
+    global _translate
+    _translate = translate
+
+
+def _(text: str) -> str:
+    return _translate(text)
+
+
+def language_from_env(values: list[str | None]) -> str | None:
+    """First supported language in LANGUAGE, LC_ALL, LC_MESSAGES, LANG (in that order)."""
+    for value in values:
+        for part in (value or "").split(":"):
+            code = part.split(".")[0].split("_")[0].split("@")[0].lower()
+            if code in LANGUAGES:
+                return code
+    return None
+
+
+def choose_language(setting: str, env_values: list[str | None]) -> str:
+    """'de'/'en' as set by `shell-tips language`, else the system language, else English."""
+    if setting in LANGUAGES:
+        return setting
+    return language_from_env(env_values) or "en"
+
+
+def other_language(lang: str) -> str:
+    return "de" if lang == "en" else "en"
+
 
 # ---------------------------------------------------------------------------
 # Format of data/tasks.txt and data/errors.txt.
@@ -32,9 +75,14 @@ class Entry:
     title: str
     values: dict[str, str] = field(default_factory=dict)
     commands: list[tuple[str, str]] = field(default_factory=list)
+    extra: str = ""  # title and keywords of the same entry in the other language
+
+    @property
+    def search_text(self) -> str:
+        return " ".join([self.title, self.values.get("keywords", ""), self.extra])
 
 
-KEY_LINE = re.compile(r"^(keywords|hint|command|status)\s*=\s*(.*)$")
+KEY_LINE = re.compile(r"^(id|keywords|hint|command|status)\s*=\s*(.*)$")
 
 
 def parse(text: str) -> list[Entry]:
@@ -59,25 +107,48 @@ def parse(text: str) -> list[Entry]:
             else:
                 current.values[key] = value
             continue
-        command, _, explanation = line.strip().partition(" # ")
+        command, _sep, explanation = line.strip().partition(" # ")
         current.commands.append((command.strip(), explanation.strip()))
     return entries
 
 
+def merge_languages(primary: list[Entry], secondary: list[Entry]) -> list[Entry]:
+    """Entries of the chosen language, searchable with the words of the other one too.
+
+    Entries are linked by their id. An entry that only exists in the other
+    language is kept, so nothing gets lost.
+    """
+    other = {e.values["id"]: e for e in secondary if "id" in e.values}
+    merged, seen = [], set()
+    for e in primary:
+        o = other.get(e.values.get("id", ""))
+        if o is not None:
+            e.extra = o.title + " " + o.values.get("keywords", "")
+            o.extra = e.title + " " + e.values.get("keywords", "")
+            seen.add(e.values["id"])
+        merged.append(e)
+    merged += [o for key, o in other.items() if key not in seen]
+    return merged
+
+
 # ---------------------------------------------------------------------------
-# Search:  ? zip entpacken
+# Search:  ? zip entpacken  /  ? extract zip
 # ---------------------------------------------------------------------------
 
 STOPWORDS = set(
+    # German
     """wie ich kann man mache macht machen eine einen einem einer ein der die das den dem des
     mit von vom zu zum zur in im auf an und oder mein meine meinen meinem meiner alle alles ist
     sind was wo welche welcher welches bitte will moechte moechten soll sollte ganz mal so es sich
-    mir mich dir nach fuer bei geht gehts bekomme kriege lassen wird werden auch noch nur
-    the a an how to do i of in on is my can""".split()
+    mir mich dir nach fuer bei geht gehts bekomme kriege lassen wird werden auch noch nur"""
+    # English
+    """ the a an how to do does i of in on is are my can could what which where with for from
+    and or it its this that these please want need get make me you your into by at be should
+    would there some any""".split()
 )
 
-# German suffixes, longest first
-SUFFIXES = ("ungen", "ung", "ern", "en", "er", "es", "em", "e", "n", "s", "t")
+# German and English suffixes, longest first
+SUFFIXES = ("ungen", "ung", "ing", "ern", "en", "er", "ed", "es", "em", "e", "n", "s", "t")
 
 
 def normalize(text: str) -> list[str]:
@@ -88,8 +159,8 @@ def normalize(text: str) -> list[str]:
 
 
 def stem(word: str) -> str:
-    """Very rough stemming: 'entpacke', 'entpacken', 'entpackt' -> 'entpack'."""
-    for _ in range(2):
+    """Very rough stemming: 'entpacke', 'entpacken', 'entpackt' -> 'entpack'; 'extracting' -> 'extract'."""
+    for _round in range(2):
         for suffix in SUFFIXES:
             if word.endswith(suffix) and len(word) - len(suffix) >= 4:
                 word = word[: -len(suffix)]
@@ -138,9 +209,8 @@ def search_coverage(query: str, entries: list[Entry]) -> tuple[list[Entry], bool
     """Best entries, and whether they cover every word of the query."""
     index = []
     for e in entries:
-        keywords = e.title + " " + e.values.get("keywords", "")
-        index.append((e, {stem(w) for w in normalize(keywords)}))
-    known = set().union(*(s for _, s in index)) if index else set()
+        index.append((e, {stem(w) for w in normalize(e.search_text)}))
+    known = set().union(*(s for _entry, s in index)) if index else set()
 
     words: list[str] = []
     for w in normalize(query):
@@ -160,7 +230,7 @@ def search_coverage(query: str, entries: list[Entry]) -> tuple[list[Entry], bool
     if not scored:
         return [], False
     scored.sort(key=lambda t: (t[0], t[1]), reverse=True)
-    best_hits, best_score, _ = scored[0]
+    best_hits, best_score, _best = scored[0]
     found = [e for hits, score, e in scored if hits == best_hits and score >= best_score * 0.75][:3]
     return found, best_hits == len(words)
 
@@ -298,14 +368,15 @@ class System(Protocol):
     def is_command(self, name: str) -> bool:
         """Is there a program with this name (in PATH)?"""
 
-    def manual(self, name: str) -> tuple[str, bool] | None:
-        """The man page as plain text, German if available: (text, is_german). None if there is none."""
+    def manual(self, name: str, lang: str) -> tuple[str, str] | None:
+        """The man page as plain text, in lang if there is one: (text, language of the page).
+        None if there is no page at all."""
 
-    def has_german_manuals(self) -> bool:
-        """Are German man pages installed (Debian/Ubuntu: manpages-de)?"""
+    def has_manuals(self, lang: str) -> bool:
+        """Are man pages in this language installed (German on Debian/Ubuntu: manpages-de)?"""
 
-    def apropos(self, words: list[str]) -> str | None:
-        """Output of `apropos` for pages matching any of the words (German descriptions preferred)."""
+    def apropos(self, words: list[str], lang: str) -> str | None:
+        """Output of `apropos` for pages matching any of the words, descriptions in lang if possible."""
 
 
 # ---------------------------------------------------------------------------
@@ -388,10 +459,10 @@ def blocked_redirect(system: System, p: Part) -> tuple[str, str] | None:
 def check_apt_without_sudo(p: Part, status: int, system: System) -> str | None:
     if p.name in ("apt", "apt-get") and not p.sudo and not system.is_root():
         if p.operands and p.operands[0] in APT_SUBCOMMANDS:
-            return (
-                f"Programme installieren/entfernen braucht Admin-Rechte:\n"
-                f"`sudo {p.text()}`   (oder kurz: `sudo !!` = letzten Befehl mit sudo wiederholen)"
-            )
+            return _(
+                "Installing/removing programs needs admin rights:\n"
+                "`sudo {command}`   (or short: `sudo !!` = repeat the last command with sudo)"
+            ).format(command=p.text())
     return None
 
 
@@ -410,10 +481,11 @@ def check_unknown_package(p: Part, status: int, system: System) -> str | None:
         # unknown package -> look for similar names
         names = (system.apt_cache("pkgnames", package[:2]) or "").split()
         suggestions = difflib.get_close_matches(package, names, n=3, cutoff=0.75)
-        text = f"Ein Paket namens „{package}“ kenne ich nicht."
+        text = _("I don't know a package called “{package}”.").format(package=package)
         if suggestions:
-            text += " Meintest du: " + ", ".join(f"`{s}`" for s in suggestions) + "?"
-        text += f"\nSuchen: `apt search {package}`   ·   Paketliste auffrischen: `sudo apt update`"
+            text += " " + _("Did you mean: {names}?").format(names=", ".join(f"`{s}`" for s in suggestions))
+        text += "\n" + _("Search: `apt search {package}`   ·   refresh the package list: `sudo apt update`").format(
+            package=package)
         return text
     return None
 
@@ -424,10 +496,10 @@ def check_sudo_redirect(p: Part, status: int, system: System) -> str | None:
     blocked = blocked_redirect(system, p)
     if blocked:
         op, target = blocked
-        return (
-            f"`sudo` gilt nicht für `{op}` – das Schreiben in die Datei macht deine Shell ohne Admin-Rechte.\n"
-            f"So geht's: {tee_fix(p, op, target)}"
-        )
+        return _(
+            "`sudo` does not apply to `{op}` – your shell writes the file, without admin rights.\n"
+            "This works: {fix}"
+        ).format(op=op, fix=tee_fix(p, op, target))
     return None
 
 
@@ -437,16 +509,17 @@ def check_system_path(p: Part, status: int, system: System) -> str | None:
     blocked = blocked_redirect(system, p)
     if blocked:
         op, target = blocked
-        return (
-            f"In „{target}“ darf nur der Admin schreiben. `sudo` vor dem Befehl hilft bei `{op}` nicht, aber das hier:\n"
-            f"{tee_fix(p, op, target)}"
-        )
+        return _(
+            "Only the admin may write to “{target}”. `sudo` in front of the command does not help with `{op}`, "
+            "but this does:\n{fix}"
+        ).format(target=target, op=op, fix=tee_fix(p, op, target))
     if p.name not in WRITE_COMMANDS:
         return None
     for arg in p.operands:
         path = system.expand(arg)
         if path.startswith("/") and not has_wildcards(arg) and not can_write(system, path):
-            return f"Dort darf nur der Admin etwas ändern. Mit Admin-Rechten: `sudo {p.text()}`"
+            return _("Only the admin may change things there. With admin rights: `sudo {command}`").format(
+                command=p.text())
     return None
 
 
@@ -457,46 +530,49 @@ def check_cd(p: Part, status: int, system: System) -> str | None:
     if len(targets) > 1:
         joined = " ".join(targets)
         if system.is_dir(system.expand(joined)):
-            return (
-                f"Der Name enthält Leerzeichen. Setz ihn in Anführungszeichen: `cd {quote(joined)}`\n"
-                f"Noch einfacher: die ersten Buchstaben tippen und Tab drücken – bash ergänzt den Rest."
-            )
+            return _(
+                "The name contains spaces. Put it in quotes: `cd {name}`\n"
+                "Even easier: type the first letters and press Tab – bash completes the rest."
+            ).format(name=quote(joined))
         return None
     if not targets or has_wildcards(targets[0]):
         return None
     target = targets[0]
     path = system.expand(target)
     if system.is_file(path):
-        return (
-            f"„{target}“ ist eine Datei, kein Ordner.\n"
-            f"Anzeigen: `less {quote(target)}`   ·   mit passendem Programm öffnen: `xdg-open {quote(target)}`"
-        )
+        return _(
+            "“{target}” is a file, not a folder.\n"
+            "Show it: `less {name}`   ·   open it with the matching program: `xdg-open {name}`"
+        ).format(target=target, name=quote(target))
     if system.is_dir(path):
         if not system.executable(path):
-            return f"In „{target}“ darfst du nicht hinein. Inhalt mit Admin-Rechten anzeigen: `sudo ls {quote(target)}`"
+            return _("You may not enter “{target}”. Show its contents with admin rights: `sudo ls {name}`").format(
+                target=target, name=quote(target))
         return None
     similar = similar_names(system, target, dirs_only=True)
     if similar:
-        return f"Den Ordner „{target}“ gibt es nicht. Meintest du `cd {quote(similar[0])}`?"
-    return f"Den Ordner „{target}“ gibt es nicht. Mit `ls` siehst du, was hier liegt (Tab ergänzt Namen automatisch)."
+        return _("There is no folder “{target}”. Did you mean `cd {name}`?").format(
+            target=target, name=quote(similar[0]))
+    return _("There is no folder “{target}”. `ls` shows what is here (Tab completes names automatically).").format(
+        target=target)
 
 
 def check_rm_directory(p: Part, status: int, system: System) -> str | None:
     if p.name == "rm" and not p.has_option("-r", "-R", "--recursive"):
         for arg in p.operands:
             if system.is_dir(system.expand(arg)):
-                return (
-                    f"„{arg}“ ist ein Ordner. In den Papierkorb: `gio trash {quote(arg)}`\n"
-                    f"Endgültig samt Inhalt löschen: `rm -r {quote(arg)}` (Vorsicht, kein Papierkorb!)"
-                )
+                return _(
+                    "“{arg}” is a folder. To the trash: `gio trash {name}`\n"
+                    "Delete it with everything in it, for good: `rm -r {name}` (careful, no trash!)"
+                ).format(arg=arg, name=quote(arg))
     if p.name == "rmdir":
         for arg in p.operands:
             path = system.expand(arg)
             if system.is_dir(path) and system.list_dir(path):
-                return (
-                    f"`rmdir` löscht nur leere Ordner, und „{arg}“ ist nicht leer.\n"
-                    f"In den Papierkorb: `gio trash {quote(arg)}`   ·   endgültig: `rm -r {quote(arg)}`"
-                )
+                return _(
+                    "`rmdir` only deletes empty folders, and “{arg}” is not empty.\n"
+                    "To the trash: `gio trash {name}`   ·   for good: `rm -r {name}`"
+                ).format(arg=arg, name=quote(arg))
     return None
 
 
@@ -505,7 +581,8 @@ def check_cp_directory(p: Part, status: int, system: System) -> str | None:
         return None
     for arg in p.operands[:-1]:
         if system.is_dir(system.expand(arg)):
-            return f"„{arg}“ ist ein Ordner. Ordner kopierst du mit `-r`: `cp -r {' '.join(quote(a) for a in p.args)}`"
+            return _("“{arg}” is a folder. Folders are copied with `-r`: `cp -r {args}`").format(
+                arg=arg, args=" ".join(quote(a) for a in p.args))
     return None
 
 
@@ -514,7 +591,8 @@ def check_mkdir_parents(p: Part, status: int, system: System) -> str | None:
         return None
     for arg in p.operands:
         if not system.exists(parent(system.expand(arg.rstrip("/")))):
-            return f"Der Ordner darüber existiert noch nicht. Mit `-p` legt mkdir alle Zwischenordner an: `mkdir -p {quote(arg)}`"
+            return _("The folder above does not exist yet. With `-p`, mkdir creates all folders in between: "
+                     "`mkdir -p {name}`").format(name=quote(arg))
     return None
 
 
@@ -523,25 +601,25 @@ def check_run_script(p: Part, status: int, system: System) -> str | None:
     if status == 126 and "/" in name:
         path = system.expand(name)
         if system.is_dir(path):
-            return f"„{name}“ ist ein Ordner. Hinein wechseln: `cd {quote(name)}`"
+            return _("“{name}” is a folder. Go into it: `cd {quoted}`").format(name=name, quoted=quote(name))
         if system.is_file(path) and not system.executable(path):
-            return (
-                f"„{name}“ darf noch nicht ausgeführt werden. Einmalig erlauben: `chmod +x {quote(name)}`\n"
-                f"Danach klappt `{quote(name)}`. (Alternativ ohne chmod: `bash {quote(name)}`)"
-            )
+            return _(
+                "“{name}” may not be run yet. Allow it once: `chmod +x {quoted}`\n"
+                "Then `{quoted}` works. (Or without chmod: `bash {quoted}`)"
+            ).format(name=name, quoted=quote(name))
     if status == 127 and "/" not in name and system.is_file(name):
-        text = f"Programme aus dem aktuellen Ordner startest du mit `./` davor: `./{name}`"
+        text = _("Programs in the current folder are started with `./` in front: `./{name}`").format(name=name)
         if not system.executable(name):
-            text += f"\nVorher einmal ausführbar machen: `chmod +x {quote(name)}`"
+            text += "\n" + _("Make it executable once first: `chmod +x {name}`").format(name=quote(name))
         return text
     return None
 
 
 def check_suspended(p: Part, status: int, system: System) -> str | None:
     if status == 148:  # 128 + SIGTSTP (Ctrl+Z)
-        return (
-            "Strg+Z hält ein Programm nur an, es läuft noch im Hintergrund.\n"
-            "Zurückholen: `fg`   ·   alle angehaltenen anzeigen: `jobs`   ·   wirklich beenden: Strg+C"
+        return _(
+            "Ctrl+Z only pauses a program, it is still there in the background.\n"
+            "Bring it back: `fg`   ·   show all paused ones: `jobs`   ·   really quit: Ctrl+C"
         )
     return None
 
@@ -555,9 +633,9 @@ def check_git_repo(p: Part, status: int, system: System) -> str | None:
     for d in (cwd, *cwd.parents):
         if system.exists(str(d / ".git")):
             return None
-    return (
-        "Hier ist kein Git-Repository. Wechsle in deinen Projektordner (`cd projekt`)\n"
-        "oder leg hier ein neues an: `git init`"
+    return _(
+        "This is not a Git repository. Change to your project folder (`cd project`)\n"
+        "or create a new one here: `git init`"
     )
 
 
@@ -565,11 +643,11 @@ def check_pip(p: Part, status: int, system: System) -> str | None:
     is_pip = p.name in ("pip", "pip3") or (p.name.startswith("python") and p.args[:2] == ["-m", "pip"])
     if not is_pip or "install" not in p.operands or system.env("VIRTUAL_ENV"):
         return None
-    return (
-        "Ubuntu schützt sein eigenes Python vor pip. Je nachdem, was du vorhast:\n"
-        "Programm (z. B. ein Werkzeug): `pipx install name`  (pipx gibt's mit `sudo apt install pipx`)\n"
-        "Bibliothek fürs System: `sudo apt install python3-name`\n"
-        "Eigenes Projekt: `python3 -m venv .venv && source .venv/bin/activate`, danach geht `pip install`"
+    return _(
+        "Ubuntu protects its own Python from pip. Depending on what you want:\n"
+        "A program (e.g. a tool): `pipx install name`  (get pipx with `sudo apt install pipx`)\n"
+        "A library for the system: `sudo apt install python3-name`\n"
+        "Your own project: `python3 -m venv .venv && source .venv/bin/activate`, then `pip install` works"
     )
 
 
@@ -588,7 +666,8 @@ def check_file_typo(p: Part, status: int, system: System) -> str | None:
             continue
         similar = similar_names(system, arg)
         if similar:
-            return f"„{arg}“ gibt es nicht. Meintest du „{similar[0]}“?  (Tipp: Tab ergänzt Namen automatisch)"
+            return _("“{arg}” does not exist. Did you mean “{similar}”?  (Tip: Tab completes names automatically)").format(
+                arg=arg, similar=similar[0])
     return None
 
 
@@ -631,7 +710,7 @@ def simple_rules(p: Part, status: int, rules: list[Entry], warn: Warn) -> list[s
             if re.search(pattern, text):
                 hints.append(r.values["hint"])
         except re.error:
-            warn(f"shell-tips: ungültiges Muster in Regel [{r.title}]: {pattern}")
+            warn(_("shell-tips: invalid pattern in rule [{title}]: {pattern}").format(title=r.title, pattern=pattern))
     return hints
 
 
@@ -657,8 +736,6 @@ def find_hints(line: str, status: int, system: System, rules: list[Entry], warn:
 
 # ---------------------------------------------------------------------------
 # Turning results into terminal text. Pure: returns strings, never prints.
-#
-# User-facing text is German on purpose; code and names are English.
 # ---------------------------------------------------------------------------
 
 class Style:
@@ -675,14 +752,15 @@ class Style:
 
 def format_hint(s: Style, text: str) -> str:
     lines = text.strip().split("\n")
-    out = [s("1;33", "💡 Tipp:") + " " + s.commands(lines[0])]
-    out += ["         " + s.commands(line) for line in lines[1:]]
+    label = _("💡 Tip:")
+    out = [s("1;33", label) + " " + s.commands(lines[0])]
+    out += [" " * (len(label) + 2) + s.commands(line) for line in lines[1:]]  # the emoji is two columns wide
     return "\n".join(out)
 
 
 def format_entry(s: Style, e: Entry) -> str:
     out = [s("1", "▸ " + e.title)]
-    width = min(max((len(c) for c, _ in e.commands), default=0), 44)
+    width = min(max((len(c) for c, _expl in e.commands), default=0), 44)
     for command, explanation in e.commands:
         if explanation:
             out.append("    " + s("36", command.ljust(width)) + "   " + s("2", explanation))
@@ -702,72 +780,76 @@ def format_search(s: Style, query: str, found: list[Entry], suggestions: list[Su
                   width: int = 100) -> str:
     if not query:
         return "\n".join([
-            "Frag einfach drauflos, z. B.:  " + s("36", "? zip entpacken") + "   "
-            + s("36", "? speicherplatz") + "   " + s("36", "? programm installieren"),
-            "Was shell-tips sonst noch kann: " + s("36", "shell-tips help"),
+            _("Just ask, e.g.:") + "  " + s("36", _("? extract zip")) + "   "
+            + s("36", _("? disk space")) + "   " + s("36", _("? install program")),
+            _("What else shell-tips can do:") + " " + s("36", "shell-tips help"),
         ])
     if suggestions:
         col = max(len(x.name) for x in suggestions)
         lines = ["    " + s("36", x.name.ljust(col)) + "   " + _cut(x.summary, width - col - 7) for x in suggestions]
-        lines.append(s("2", f"Mehr zu einem davon, z. B.: ? {suggestions[0].name}"))
+        lines.append(s("2", _("More about one of them, e.g.: ? {name}").format(name=suggestions[0].name)))
         if not found:
-            return "\n".join([f"Eine fertige Anleitung zu „{query}“ habe ich nicht. "
-                              "Laut Handbuchseiten passen vielleicht:"] + lines)
+            return "\n".join([_("I have no ready-made answer for “{query}”. According to the man pages, "
+                                "these might fit:").format(query=query)] + lines)
         return "\n\n".join(format_entry(s, e) for e in found) + "\n\n" + "\n".join(
-            [s("1", "Laut Handbuchseiten passen vielleicht auch:")] + lines)
+            [s("1", _("According to the man pages, these might fit too:"))] + lines)
     if not found:
+        keyword = _("keyword")
         return "\n".join([
-            f"Zu „{query}“ kenne ich noch nichts. Versuch andere Wörter, oder:",
-            "    " + s("36", "apropos stichwort") + "   " + s("2", "durchsucht die (englischen) Handbuchseiten"),
-            "    " + s("36", "shell-tips help") + "     " + s("2", "Hilfe zu shell-tips und eigene Einträge"),
+            _("I don't know anything about “{query}” yet. Try other words, or:").format(query=query),
+            "    " + s("36", f"apropos {keyword}") + "   " + s("2", _("searches the man pages")),
+            "    " + s("36", "shell-tips help") + "   " + s("2", _("help for shell-tips and own entries")),
         ])
     return "\n\n".join(format_entry(s, e) for e in found)
 
 
-def format_help(s: Style, program_dir: str, own_dir: str, version: str) -> str:
+def format_help(s: Style, program_dir: str, own_dir: str, version: str, language: str, setting: str) -> str:
     def row(command: str, text: str) -> str:
         return "  " + s("36", command.ljust(34)) + text
 
     def title(text: str) -> str:
         return "\n" + s("1", text)
 
+    names = {"en": _("English"), "de": _("German"), "system": _("system language")}
     return "\n".join([
-        f"{s('1', 'shell-tips')} {version} – kleine Hinweise für die bash, komplett offline",
-        title("Nachschlagen"),
-        row("? stichworte", "nachschlagen, wie etwas geht, z. B. ? zip entpacken"),
-        row("? befehl", "Befehl erklären, mit allen Schaltern, z. B. ? tar"),
-        row("? befehl -schalter …", "nur die benutzten Schalter erklären, z. B. ? tar -xzf a.tar.gz"),
-        row("Strg+Leertaste", "beim Tippen: passende Befehle bzw. Schalter durchsuchen und in die"),
-        row("", "Zeile übernehmen (wird nicht ausgeführt; Esc fertig, Strg+C abbrechen)"),
-        row("shell-tips stichworte", "dasselbe wie ?"),
-        row("shell-tips search stichworte", "dasselbe (ausführlich geschrieben)"),
-        "  Erklärungen kommen aus den deutschen Handbuchseiten (Paket manpages-de), sonst den englischen.",
-        "  Findet sich keine Anleitung, schlägt ? passende Befehle aus den Handbuchseiten vor.",
-        title("Hinweise nach Fehlern"),
-        "  Nach einem fehlgeschlagenen Befehl meldet sich shell-tips von selbst, wenn es etwas weiß.",
-        row("shell-tips off", "Hinweise ausschalten (nur dieses Fenster)"),
-        row("shell-tips on", "wieder einschalten"),
-        row('shell-tips check --status N -- "befehl"', ""),
-        row("", "Hinweis zu einem Befehl mit Exit-Code N holen"),
-        row("", "(macht shell-tips sonst selbst, praktisch zum Ausprobieren)"),
-        title("Einstellungen"),
-        row("shell-tips greeting off", "kein Hinweis mehr beim Öffnen eines Terminals (dauerhaft)"),
-        row("shell-tips greeting on", "Hinweis wieder anzeigen"),
-        row("NO_COLOR=1", "Umgebungsvariable: Ausgabe ohne Farben"),
-        title("Hilfe"),
-        row("shell-tips help", "diese Hilfe (auch: shell-tips, -h, --help)"),
-        title("Eigene Einträge"),
-        f"  Leg Dateien im selben Format wie in {program_dir}/data an:",
-        f"    {own_dir}/tasks.txt    (für ?)",
-        f"    {own_dir}/errors.txt   (für Hinweise nach Fehlern)",
+        f"{s('1', 'shell-tips')} {version} – " + _("small hints for bash, completely offline"),
+        title(_("Looking things up")),
+        row(_("? keywords"), _("look up how to do something, e.g. ? extract zip")),
+        row(_("? command"), _("explain a command with all its switches, e.g. ? tar")),
+        row(_("? command -switch …"), _("explain only the switches used, e.g. ? tar -xzf a.tar.gz")),
+        row(_("Ctrl+Space"), _("while typing: search matching commands or switches and take them")),
+        row("", _("over into the line (nothing is run; Esc done, Ctrl+C cancel)")),
+        row(_("shell-tips keywords"), _("the same as ?")),
+        row(_("shell-tips search keywords"), _("the same (spelled out)")),
+        "  " + _("Explanations come from the man pages, in your language if installed (German: manpages-de)."),
+        "  " + _("If there is no ready-made answer, ? suggests matching commands from the man pages."),
+        title(_("Hints after errors")),
+        "  " + _("After a failed command, shell-tips speaks up by itself if it knows something."),
+        row("shell-tips off", _("switch hints off (this window only)")),
+        row("shell-tips on", _("switch them on again")),
+        row(_('shell-tips check --status N -- "command"'), ""),
+        row("", _("get the hint for a command with exit code N")),
+        row("", _("(shell-tips does this by itself, handy for trying things out)")),
+        title(_("Settings")),
+        row("shell-tips language de|en|system", _("language (now: {name})").format(
+            name=names.get(setting, setting) + ("" if setting != "system" else f" = {names[language]}"))),
+        row("shell-tips greeting off", _("no note when a terminal opens (permanently)")),
+        row("shell-tips greeting on", _("show the note again")),
+        row("NO_COLOR=1", _("environment variable: output without colors")),
+        title(_("Help")),
+        row("shell-tips help", _("this help (also: shell-tips, -h, --help)")),
+        title(_("Own entries")),
+        "  " + _("Create files in the same format as in {folder}:").format(folder=f"{program_dir}/data/{language}"),
+        f"    {own_dir}/tasks.txt    " + _("(for ?)"),
+        f"    {own_dir}/errors.txt   " + _("(for hints after errors)"),
         "",
-        "  Beispiel für tasks.txt:",
-        "    [Bilder verkleinern]",
-        "    keywords = bild foto verkleinern groesse resize",
-        "    convert bild.jpg -resize 50% klein.jpg   # braucht: sudo apt install imagemagick",
-        title("Entfernen"),
+        "  " + _("Example for tasks.txt:"),
+        "    " + _("[Shrink pictures]"),
+        "    keywords = " + _("picture photo shrink size resize"),
+        "    convert " + _("picture.jpg -resize 50% small.jpg   # needs: sudo apt install imagemagick"),
+        title(_("Removing")),
         row(quote(program_dir + "/install.sh") + " --uninstall", ""),
-        row("", "nimmt shell-tips aus ~/.bashrc und löscht das Programm"),
+        row("", _("takes shell-tips out of ~/.bashrc and deletes the program")),
     ])
 
 
@@ -810,7 +892,7 @@ class Option:
 @dataclass
 class ManPage:
     name: str
-    german: bool = True
+    lang: str = "en"  # language of the page
     summary: str = ""
     synopsis: str = ""
     options: list[Option] = field(default_factory=list)
@@ -864,8 +946,8 @@ def _flags(tag: str) -> tuple[list[str], bool]:
     return flags, takes_arg
 
 
-def parse_manpage(text: str, name: str, german: bool) -> ManPage:
-    page = ManPage(name, german)
+def parse_manpage(text: str, name: str, lang: str) -> ManPage:
+    page = ManPage(name, lang)
     lines = [line.rstrip() for line in text.splitlines()]
     filled = [i for i, line in enumerate(lines) if line.strip()]
     if len(filled) >= 2:  # header "TAR(1) … TAR(1)" and footer line
@@ -1064,31 +1146,44 @@ def _cut(text: str, room: int) -> str:
     return text if len(text) <= room else text[: max(room - 1, 10)].rstrip() + "…"
 
 
+def language_note(page_lang: str, lang: str, installed: bool) -> str:
+    """Said when the man page is not in the chosen language."""
+    if page_lang == lang:
+        return ""
+    if page_lang == "en":
+        note = _("There is only an English man page for this.")
+    else:
+        note = _("There is only a German man page for this.")
+    if lang == "de" and not installed:
+        note += " " + _("German man pages: `sudo apt install manpages-de`")
+    return note
+
+
 def format_manpage(s: Style, page: ManPage, used: list[Used] | None, related: list[Entry],
-                   width: int, german_installed: bool) -> str:
+                   width: int, lang: str, installed: bool) -> str:
     out = [s("1;33", f"▸ {page.title}") + (f" – {page.summary}" if page.summary else "")]
     if page.synopsis:
         out.append("    " + s("2", _cut(page.synopsis, width - 4)))
-    if not page.german:
-        note = "Dazu gibt es nur eine englische Handbuchseite."
-        if not german_installed:
-            note += " Deutsche Handbuchseiten: `sudo apt install manpages-de`"
+    note = language_note(page.lang, lang, installed)
+    if note:
         out.append("    " + s("33", "↳ ") + s.commands(note))
+    no_description = _("(no description)")
 
     if used is not None:  # explain the options from the command line
         out.append("")
         for u in used:
             if u.option is None:
-                out.append("    " + s("36", u.typed) + "   " + s("2", "steht nicht in der Handbuchseite"))
+                out.append("    " + s("36", u.typed) + "   " + s("2", _("not in the man page")))
                 continue
             line = "    " + s("36", u.typed)
             others = [f for f in u.option.flags if f != u.typed.split()[0].split("=")[0]]
             if others:
-                line += "   " + s("2", "auch: " + ", ".join(others))
+                line += "   " + s("2", _("also: {flags}").format(flags=", ".join(others)))
             out.append(line)
-            out += _wrap(u.option.full() or "(keine Beschreibung)", 8, width)
+            out += _wrap(u.option.full() or no_description, 8, width)
         out.append("")
-        out.append(s("2", f"Alle Schalter: ? {page.title}   ·   ganze Handbuchseite: {man_command(page)}"))
+        out.append(s("2", _("All switches: ? {command}   ·   whole man page: {man}").format(
+            command=page.title, man=man_command(page))))
         return "\n".join(out)
 
     # list every option
@@ -1099,8 +1194,8 @@ def format_manpage(s: Style, page: ManPage, used: list[Used] | None, related: li
             if o.group != group:
                 group = o.group
                 out.append("")
-                out.append("  " + s("1;35", group or "Schalter"))
-            short = o.short() or "(keine Beschreibung)"
+                out.append("  " + s("1;35", group or _("Switches")))
+            short = o.short() or no_description
             if len(o.tag) <= col:
                 out.append("    " + s("36", o.tag.ljust(col)) + "   " + _cut(short, width - col - 7))
             else:
@@ -1108,21 +1203,30 @@ def format_manpage(s: Style, page: ManPage, used: list[Used] | None, related: li
                 out.append("    " + " " * col + "   " + _cut(short, width - col - 7))
     else:
         out.append("")
-        out.append("    Schalter konnte ich aus der Handbuchseite nicht herauslesen.")
+        out.append("    " + _("I could not read any switches from the man page."))
     out.append("")
     if related:
-        out.append(s("1", "Anleitungen dazu: ") + "   ".join(s("36", "? " + e.title) for e in related))
-    out.append(s("2", f"Ganze Handbuchseite: {man_command(page)}   ·   "
-                      f"einzelne Schalter erklären: ? {page.title} -x …   ·   ") + s("36", "Strg+Leertaste")
-               + s("2", ": Schalter durchsuchen und übernehmen"))
+        out.append(s("1", _("Related answers:") + " ") + "   ".join(s("36", "? " + e.title) for e in related))
+    out.append(s("2", _("Whole man page: {man}   ·   explain single switches: ? {command} -x …   ·   ").format(
+        man=man_command(page), command=page.title)) + s("36", _("Ctrl+Space"))
+               + s("2", ": " + _("search switches and take them over")))
     return "\n".join(out)
 
 
 def man_command(page: ManPage) -> str:
-    return f"man -L de {page.name}" if page.german else f"man {page.name}"
+    return f"man -L {page.lang} {page.name}"
 
 
-def answer(s: Style, query: str, tasks: list[Entry], system: System, width: int) -> tuple[str, int]:
+def find_manual(system: System, name: str, lang: str) -> ManPage | None:
+    """The man page in the chosen language, else in the other one."""
+    for wanted in (lang, other_language(lang)):
+        manual = system.manual(name, wanted)
+        if manual is not None:
+            return parse_manpage(manual[0], name, manual[1])
+    return None
+
+
+def answer(s: Style, query: str, tasks: list[Entry], system: System, width: int, lang: str) -> tuple[str, int]:
     """Everything "?" can do: explain a command, find a task, or suggest commands via apropos."""
     query = clean_query(query)
     if not query:
@@ -1133,19 +1237,21 @@ def answer(s: Style, query: str, tasks: list[Entry], system: System, width: int)
     if parts and wants_explanation(parts[0], system):
         p = parts[0]
         for name, covered in page_candidates(p):
-            manual = system.manual(name)
-            if manual is None:
+            page = find_manual(system, name, lang)
+            if page is None:
                 continue
-            page = parse_manpage(manual[0], name, manual[1])
             args = p.words[covered:]
             used = explain_args(page, args, p.name) if args else None
             related = search(query, tasks) if used is None else []
-            return format_manpage(s, page, used, related, width, system.has_german_manuals()), 0
+            return format_manpage(s, page, used, related, width, lang, system.has_manuals(lang)), 0
     found, complete = search_coverage(query, tasks)
     suggestions: list[Suggestion] = []
     if not complete:  # nothing, or only part of the words found: ask the man pages too
         words = apropos_words(query)
-        suggestions = parse_apropos(system.apropos(words) or "", words, limit=6) if words else []
+        for wanted in (lang, other_language(lang)) if words else ():
+            suggestions = parse_apropos(system.apropos(words, wanted) or "", words, limit=6)
+            if suggestions:
+                break
     return format_search(s, query, found, suggestions, width), 0 if found or suggestions else 1
 
 
@@ -1182,7 +1288,7 @@ def _make_item(label: str, text: str, kind: str, detail: list[str], extra: str =
 
 def option_items(page: ManPage) -> list[Item]:
     return [_make_item(o.tag, o.short(), "option",
-                       o.paragraphs + ([f"Gruppe: {o.group}"] if o.group else []), o.group, o)
+                       o.paragraphs + ([_("Group: {group}").format(group=o.group)] if o.group else []), o.group, o)
             for o in page.options]
 
 
@@ -1194,8 +1300,7 @@ def command_items(tasks: list[Entry], commands: list[Suggestion]) -> list[Item]:
             detail = [e.title + (f": {explanation}" if explanation else "")]
             if e.values.get("hint"):
                 detail += e.values["hint"].replace("`", "").split("\n")
-            items.append(_make_item(command, explanation or e.title, "example", detail,
-                                    e.title + " " + e.values.get("keywords", "")))
+            items.append(_make_item(command, explanation or e.title, "example", detail, e.search_text))
     for c in commands:
         items.append(_make_item(c.name, c.summary, "command", [c.summary]))
     return items
@@ -1234,7 +1339,7 @@ def filter_items(items: list[Item], query: str) -> list[Item]:
         if all(scores):
             scored.append((-sum(scores), i, item))
     scored.sort(key=lambda t: (t[0], t[1]))
-    return [item for _, _, item in scored]
+    return [item for _score, _pos, item in scored]
 
 
 @dataclass

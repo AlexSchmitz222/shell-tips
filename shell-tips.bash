@@ -5,9 +5,13 @@
 #     source "$HOME/.local/share/shell-tips/shell-tips.bash"
 #
 # Provides:
-#     ? zip entpacken      – look up how to do something, offline
+#     ? extract zip        – look up how to do something, offline
 #     shell-tips off / on – disable/enable hints after errors (this window only)
 #     shell-tips greeting off / on – the one-line note in new terminals (permanent)
+#     shell-tips language de|en|system – the language of all texts
+#
+# Texts for the user come from shell-tips.py ("say"), so they are translated
+# like everything else (po/*.po).
 #     Ctrl+Space           – pick commands and switches for the line you are typing
 #     automatically        – a hint after a failed command, if shell-tips knows one
 
@@ -88,24 +92,29 @@ bind -x '"\C-@": __shell_tips_pick' 2> /dev/null
 # A file in ~/.config/shell-tips switches the note in new terminals off.
 __shell_tips_no_greeting="${XDG_CONFIG_HOME:-$HOME/.config}/shell-tips/no-greeting"
 
+# Print a text in the user's language: __shell_tips_say TEXT VALUE… ({} in TEXT = next VALUE)
+__shell_tips_say() {
+    python3 "$SHELL_TIPS_DIR/shell-tips.py" say "$@"
+}
+
 __shell_tips_greeting() {
     case $1 in
         off)
             mkdir -p "$(dirname "$__shell_tips_no_greeting")" && touch "$__shell_tips_no_greeting" &&
-                echo "shell-tips: Neue Terminals starten ab jetzt ohne Hinweis (shell-tips greeting on schaltet ihn wieder ein)."
+                __shell_tips_say "shell-tips: new terminals start without the note from now on (shell-tips greeting on brings it back)."
             ;;
         on)
             rm -f "$__shell_tips_no_greeting" &&
-                echo "shell-tips: Neue Terminals zeigen wieder kurz an, dass shell-tips läuft."
+                __shell_tips_say "shell-tips: new terminals show again that shell-tips is running."
             ;;
-        *) echo "Benutzung: shell-tips greeting off   bzw.   shell-tips greeting on" ;;
+        *) __shell_tips_say "Usage: shell-tips greeting off   or   shell-tips greeting on" ;;
     esac
 }
 
 shell-tips() {
     case $1 in
-        off) SHELL_TIPS_OFF=1; echo "shell-tips: Hinweise nach Fehlern sind aus (shell-tips on schaltet sie wieder ein)." ;;
-        on)  unset SHELL_TIPS_OFF; echo "shell-tips: Hinweise nach Fehlern sind an." ;;
+        off) SHELL_TIPS_OFF=1; __shell_tips_say "shell-tips: hints after errors are off (shell-tips on switches them on again)." ;;
+        on)  unset SHELL_TIPS_OFF; __shell_tips_say "shell-tips: hints after errors are on." ;;
         greeting) __shell_tips_greeting "$2" ;;
         *)   python3 "$SHELL_TIPS_DIR/shell-tips.py" "$@" ;;
     esac
@@ -116,9 +125,5 @@ shell-tips() {
 # shells started inside it), only on a real terminal, and not if switched off.
 if [[ -z ${__SHELL_TIPS_GREETED:-} && -t 1 && ! -e $__shell_tips_no_greeting ]]; then
     export __SHELL_TIPS_GREETED=1
-    if [[ -z ${NO_COLOR:-} ]]; then
-        printf '\e[1;33m💡 shell-tips läuft\e[0m – \e[36m? zip entpacken\e[0m · \e[36mStrg+Leertaste\e[0m: Befehle & Schalter wählen · \e[36mshell-tips help\e[0m\n'
-    else
-        printf '💡 shell-tips läuft – ? zip entpacken · Strg+Leertaste: Befehle & Schalter wählen · shell-tips help\n'
-    fi
+    python3 "$SHELL_TIPS_DIR/shell-tips.py" greeting
 fi

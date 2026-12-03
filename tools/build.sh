@@ -3,8 +3,8 @@
 #
 # Builds, tests, installs and releases shell-tips.
 #
-#   tools/build.sh           same as "test" (there is nothing to compile)
-#   tools/build.sh test      run the tests
+#   tools/build.sh           same as "test"
+#   tools/build.sh test      compile and check the translations, run the tests
 #   tools/build.sh pack      test, then build dist/shell-tips-v<version>.zip
 #   tools/build.sh install   test, pack and install from that ZIP (~/.local/share/shell-tips)
 #   tools/build.sh release   test, pack and copy to releases/shell-tips-v<version>.zip;
@@ -23,6 +23,9 @@ RELEASE="releases/$NAME"
 FILES=(shell-tips.bash shell-tips.py shell_tips data VERSION LICENSE README.md install.sh)
 
 run_tests() {
+    echo "→ Translations"
+    python3 tools/i18n.py compile
+    python3 tools/i18n.py check
     echo "→ Tests"
     python3 -m unittest discover -q tests
 }
@@ -41,6 +44,12 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted([p] if p.is_file() else p.rglob("*")):
             if f.is_file() and "__pycache__" not in f.parts:
                 z.write(f, "shell-tips/" + f.as_posix())
+    # Every translation must be in the package (they are compiled, not committed).
+    inside = set(z.namelist())
+    for po in Path("po").glob("*.po"):
+        mo = f"shell-tips/shell_tips/locale/{po.stem}/LC_MESSAGES/shell-tips.mo"
+        if mo not in inside:
+            sys.exit(f"{mo} is missing in the ZIP")
 PY
     echo "  $ZIP"
 }

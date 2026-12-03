@@ -1,0 +1,496 @@
+# Knowledge for "? ..." – tasks and the matching commands (English).
+#
+# Format:
+#   [Title]
+#   id = same id as the entry in the other languages (links them for the search)
+#   keywords = words to search for (colloquial words welcome)
+#   command                     # explanation (shown to the user)
+#   hint = optional extra line, `like this` highlights a command
+#
+# The German version is data/de/tasks.txt, with the same ids in the same order.
+# Own entries go to ~/.config/shell-tips/tasks.txt (same format, any language).
+
+# --- Getting around ----------------------------------------------------------
+
+[Where am I?]
+id = where-am-i
+keywords = where am current folder directory path pwd location
+pwd                             # shows the current folder
+hint = `~` is short for your home folder (/home/yourname).
+
+[Show what is in a folder]
+id = list-folder
+keywords = show list contents files folder directory ls what is there
+ls                              # files in the current folder
+ls -la                          # all, including hidden ones, with details
+ls -lh folder/                  # details with readable sizes (K, M, G)
+ls -lt                          # newest first
+
+[Change folder]
+id = change-folder
+keywords = cd change go navigate folder directory up back
+cd folder/                      # into a folder
+cd ..                           # one level up
+cd                              # back to your home folder
+cd -                            # back to the previous folder
+hint = Type the first letters and press Tab – bash completes the name.
+
+[Show hidden files]
+id = hidden-files
+keywords = hidden dot dotfiles invisible show
+ls -a                           # also shows files starting with a dot
+hint = Files like .bashrc are hidden because they start with a dot. In the file manager: Ctrl+H.
+
+[Show the folder structure as a tree]
+id = folder-tree
+keywords = tree structure overview subfolders
+tree -L 2                       # two levels deep (first: sudo apt install tree)
+find . -maxdepth 2              # works without an extra program
+
+# --- Files and folders ----------------------------------------------------
+
+[Create a folder]
+id = create-folder
+keywords = folder directory create new make mkdir
+mkdir new-folder
+mkdir -p a/b/c                  # including all folders in between
+
+[Create an empty file]
+id = create-file
+keywords = file create new empty touch
+touch notes.txt
+
+[Copy a file or folder]
+id = copy
+keywords = copy duplicate cp file folder
+cp file.txt copy.txt
+cp file.txt folder/             # copy into a folder
+cp -r folder/ folder-copy/      # copy a whole folder
+
+[Move or rename]
+id = move-rename
+keywords = move rename mv name change
+mv old.txt new.txt              # rename
+mv file.txt folder/             # move
+
+[Delete files or folders]
+id = delete
+keywords = delete remove rm file folder trash erase
+gio trash file.txt              # to the trash (the safe way)
+rm file.txt                     # delete for good
+rm -r folder/                   # delete a folder with everything in it, for good
+hint = `rm` has no trash – gone is gone. If in doubt, use `gio trash`.
+
+[Show a file]
+id = show-file
+keywords = show read view contents file look cat less
+less file.txt                   # to scroll (q quits, / searches)
+cat file.txt                    # print everything at once
+head -n 20 file.txt             # the first 20 lines
+tail -n 20 file.txt             # the last 20 lines
+
+[Edit a file in the terminal]
+id = edit-file
+keywords = edit editor change write nano text modify
+nano file.txt                   # Ctrl+O saves, Ctrl+X quits
+hint = If you ended up in vim: press Esc, then `:q!` and Enter.
+
+[Open a file with the matching program]
+id = open-file
+keywords = open start program double click xdg file manager
+xdg-open file.pdf               # like a double click
+xdg-open .                      # show the current folder in the file manager
+
+[Find files]
+id = find-files
+keywords = find search file files name where locate lost missing
+find . -iname '*holiday*'       # here and in all subfolders, any case
+find ~ -name '*.pdf'            # all PDFs in your home folder
+find . -mtime -1                # changed in the last 24 hours
+
+[Search for text in files]
+id = search-text
+keywords = text search contents grep word line find contains
+grep -i 'word' file.txt         # any case
+grep -rin 'word' folder/        # every file in the folder, with line numbers
+
+[Replace text in a file]
+id = replace-text
+keywords = replace substitute exchange sed search
+sed -i 's/old/new/g' file.txt   # changes the file directly!
+hint = Without `-i`, sed only shows the result – good for trying things out.
+
+[Count lines or files]
+id = count
+keywords = count lines words number how many wc
+wc -l file.txt                  # lines of a file
+ls | wc -l                      # entries in the folder
+
+[Sort and remove duplicates]
+id = sort-unique
+keywords = sort duplicates double unique uniq once
+sort file.txt
+sort -u file.txt                # sorted, without duplicates
+sort file.txt | uniq -c         # counts how often each line occurs
+
+[Compare two files]
+id = compare-files
+keywords = compare difference differences diff same
+diff old.txt new.txt
+diff -r folder1/ folder2/       # compare whole folders
+
+[Create a shortcut (link)]
+id = link
+keywords = link shortcut symlink ln
+ln -s /path/to/target name-of-the-link
+
+[Find out the file type]
+id = file-type
+keywords = type file kind format what is detect
+file somefile
+
+[Calculate a checksum]
+id = checksum
+keywords = checksum sha256 hash md5 iso download verify genuine
+sha256sum file.iso              # compare with the value on the download page
+
+# --- Archives ---------------------------------------------------------------
+
+[Extract a ZIP file]
+id = zip-extract
+keywords = zip extract unpack unzip archive
+unzip file.zip                  # into the current folder
+unzip file.zip -d folder/       # into a specific folder
+unzip -l file.zip               # only show what is inside
+
+[Create a ZIP file]
+id = zip-create
+keywords = zip pack create compress archive zipping
+zip -r archive.zip folder/
+
+[Extract tar.gz / tar.xz]
+id = tar-extract
+keywords = tar gz tgz xz bz2 extract unpack archive tarball
+tar -xf archive.tar.gz          # tar detects gz, xz, bz2 by itself
+tar -xf archive.tar.gz -C folder/   # into a specific folder
+tar -tf archive.tar.gz          # only show what is inside
+
+[Create a tar.gz]
+id = tar-create
+keywords = tar gz pack create compress archive backup
+tar -czf archive.tar.gz folder/
+
+# --- Permissions ----------------------------------------------------------------
+
+[Run as administrator]
+id = sudo
+keywords = admin administrator root sudo rights superuser permission allowed
+sudo command                    # one command with admin rights
+sudo !!                         # repeat the last command with sudo
+hint = No asterisks appear while you type the password – that is normal.
+
+[Make a file executable / run a script]
+id = run-script
+keywords = executable execute script start chmod run sh
+chmod +x script.sh              # once: allow running it
+./script.sh                     # start a script in the current folder
+
+[Show and understand permissions]
+id = permissions
+keywords = permissions permission rights file files rwx access
+ls -l somefile                  # e.g. -rw-r--r--
+hint = r = read, w = write, x = execute; three groups: owner, group, everybody else.
+
+[Change the owner]
+id = owner
+keywords = owner chown belongs belong
+sudo chown $USER somefile
+sudo chown -R $USER:$USER folder/   # a whole folder, with everything in it
+
+# --- Programs / packages ----------------------------------------------------
+
+[Install a program]
+id = install
+keywords = install program software package app apt download
+sudo apt install packagename
+sudo snap install name          # snap packages (like in the App Center)
+hint = Find the package name with `apt search term`.
+
+[Search for a package]
+id = package-search
+keywords = package packages search find apt available exists
+apt search term
+apt show packagename            # details about a package
+
+[Uninstall a program]
+id = uninstall
+keywords = uninstall remove delete program package
+sudo apt remove packagename
+sudo apt autoremove             # clean up dependencies that are no longer needed
+sudo snap remove name
+
+[Update the system]
+id = update
+keywords = update updates upgrade system latest
+sudo apt update && sudo apt upgrade
+sudo snap refresh
+
+[List installed packages]
+id = installed-packages
+keywords = installed list packages which programs
+apt list --installed
+apt list --installed | grep name
+
+[Install a .deb file]
+id = deb-install
+keywords = deb file install downloaded download package
+sudo apt install ./file.deb     # the ./ is important
+
+[Install Python packages]
+id = python-packages
+keywords = python pip package install venv pipx module library
+sudo apt install python3-name   # if there is an Ubuntu package for it
+pipx install program            # Python programs (first: sudo apt install pipx)
+python3 -m venv .venv           # create an environment for your project …
+source .venv/bin/activate       # … and activate it, then pip install works
+
+[Where is a program?]
+id = which
+keywords = where program path which type located command
+which python3
+type ll                         # also shows aliases and built-in commands
+
+# --- System ----------------------------------------------------------------
+
+[Show free disk space]
+id = disk-free
+keywords = disk space free full storage drive df
+df -h
+df -h ~                         # only the disk with your home folder
+
+[What takes up so much space?]
+id = disk-usage
+keywords = big size used space folder usage du full hog
+du -sh * | sort -h              # sizes in the current folder, largest at the bottom
+du -sh folder/
+hint = More comfortable and interactive: `ncdu` (sudo apt install ncdu).
+
+[Show memory (RAM)]
+id = memory
+keywords = ram memory free
+free -h
+
+[Show running programs]
+id = processes
+keywords = processes process running programs task manager cpu load top htop
+top                             # q quits
+htop                            # clearer (sudo apt install htop)
+ps aux | grep name              # look for a specific program
+
+[Stop a program that hangs]
+id = kill
+keywords = stop kill hangs frozen quit process not responding close end
+pkill name                      # ask it to quit
+pkill -9 name                   # if it does not react at all
+kill 1234                       # by its number (PID) from ps or top
+
+[System info and Ubuntu version]
+id = system-info
+keywords = system version ubuntu info which distro kernel release
+lsb_release -a
+uname -r                        # kernel version
+hostnamectl
+
+[Show hardware]
+id = hardware
+keywords = hardware cpu processor graphics card gpu usb devices
+lscpu                           # processor
+lspci | grep -i vga             # graphics card
+lsusb                           # USB devices
+
+[Drives and USB sticks]
+id = drives
+keywords = usb stick drive disk disks partition mount eject lsblk
+lsblk                           # all drives and partitions
+udisksctl mount -b /dev/sdb1    # mount (name from lsblk)
+udisksctl unmount -b /dev/sdb1  # eject safely
+
+[Restart or shut down]
+id = power
+keywords = restart reboot shut down shutdown power off
+reboot
+shutdown now
+systemctl suspend               # suspend
+
+[Manage services]
+id = services
+keywords = service services systemctl start stop status background daemon
+systemctl status name
+sudo systemctl restart name
+sudo systemctl enable --now name   # start it, and automatically at boot
+
+[Look at the system log and errors]
+id = journal
+keywords = log logs journal errors journalctl boot crash
+journalctl -b -p err            # errors since the last boot
+journalctl -u name              # log of one service
+journalctl -f                   # follow live (Ctrl+C quits)
+
+[Follow a log file live]
+id = follow-log
+keywords = log live follow watch tail
+tail -f file.log                # Ctrl+C quits
+
+[How long has the computer been running?]
+id = uptime
+keywords = uptime running how long
+uptime -p
+
+[Date and time]
+id = date
+keywords = date time clock calendar today
+date
+date +%F                        # only the date, e.g. 2026-11-29
+
+[Measure how long a command takes]
+id = time
+keywords = duration measure time how long takes
+time sleep 2
+
+# --- Network --------------------------------------------------------------
+
+[Show the IP address]
+id = ip-address
+keywords = ip address network local ipconfig ifconfig
+ip -br a                        # all addresses, short
+hostname -I                     # only the local IPs
+
+[Test the internet connection]
+id = ping
+keywords = internet connection ping reachable online test network
+ping -c 4 9.9.9.9               # can you get out at all?
+ping -c 4 ubuntu.com            # do names resolve too?
+
+[Wi-Fi in the terminal]
+id = wifi
+keywords = wifi wlan wireless network connect nmcli
+nmcli device wifi list
+nmcli device wifi connect MyWifi --ask
+
+[Download a file]
+id = download
+keywords = download file url wget curl get fetch
+wget https://example.com/file.zip
+curl -LO https://example.com/file.zip
+
+[Show open ports]
+id = ports
+keywords = port ports open listening listen netstat ss
+ss -tulpn
+
+[Connect via SSH]
+id = ssh
+keywords = ssh connect remote server remote access key login
+ssh user@server
+ssh-keygen -t ed25519           # create your own key
+ssh-copy-id user@server         # key onto the server, then no password needed
+
+[Copy files to another computer]
+id = copy-remote
+keywords = scp rsync copy server transfer remote send
+scp file.txt user@server:~/
+rsync -av folder/ user@server:~/folder/
+
+# --- Users --------------------------------------------------------------
+
+[Who am I? (user and groups)]
+id = whoami
+keywords = user name whoami groups group
+whoami
+groups
+
+[Change your password]
+id = password
+keywords = password change passwd
+passwd
+
+# --- The shell itself ------------------------------------------------------
+
+[shell-tips: help for this helper]
+id = shell-tips
+keywords = shell tips shelltips help hint hints helper greeting
+shell-tips help                 # everything shell-tips can do
+? keywords                      # look up how to do something
+? command                       # explain a command with all its switches, e.g. ? tar
+? command -switch               # explain only these switches, e.g. ? ls -la
+shell-tips off                  # no hints after errors (this window only)
+shell-tips greeting off         # no note when a terminal opens
+shell-tips language de          # switch to German (en, de or system)
+
+[Help for a command]
+id = command-help
+keywords = help manual man explanation meaning options documentation
+command --help                  # short help
+man command                     # manual (q quits, / searches)
+apropos keyword                 # search the manuals for a topic
+
+[Find earlier commands again]
+id = history
+keywords = history earlier repeat last previous search old
+history | grep ssh
+hint = Ctrl+R and then typing searches the history live. Arrow up goes back.
+
+[Save output to a file]
+id = redirect
+keywords = output save file redirect write
+ls -l > list.txt                # overwrites the file
+ls -l >> list.txt               # appends
+ls -l | tee list.txt            # show and save at the same time
+
+[Several commands in a row]
+id = chain
+keywords = in a row one after another chain several commands then
+sudo apt update && sudo apt upgrade   # the second only if the first worked
+command1 ; command2             # the second in any case
+
+[Create your own shortcut (alias)]
+id = alias
+keywords = alias shortcut abbreviation own command
+alias ll='ls -la'               # only for this window
+echo "alias ll='ls -la'" >> ~/.bashrc   # permanently
+
+[Environment variables and PATH]
+id = env
+keywords = variable variables environment path env export
+echo $PATH
+export NAME=value
+env                             # show all
+
+[Run a program in the background]
+id = background
+keywords = background parallel keep running fg bg jobs stopped
+firefox &                       # starts, the terminal stays free
+jobs                            # what is running in the background?
+fg                              # back to the foreground
+hint = Ctrl+Z pauses a program, `bg` lets it continue in the background.
+
+[Clear the terminal]
+id = clear
+keywords = clear clean screen cls tidy
+clear                           # or simply Ctrl+L
+
+[Copy and paste in the terminal]
+id = copy-paste
+keywords = copy paste clipboard ctrl
+hint = In the terminal: Ctrl+Shift+C copies, Ctrl+Shift+V pastes.
+hint = Ctrl+C on its own stops the running program instead.
+
+# --- Git -------------------------------------------------------------------
+
+[Git: the most important commands]
+id = git
+keywords = git version control repository repo commit
+git status                      # what has changed?
+git add somefile                # stage a change
+git commit -m "What I did"
+git log --oneline               # history

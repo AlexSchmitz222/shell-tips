@@ -15,9 +15,15 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from . import core
+from .core import _
 
-HELP_LIST = "↑↓ wählen · Enter übernehmen · Tab ganze Erklärung · Esc fertig · Strg+C abbrechen"
-HELP_VALUE = "Wert eintippen · Enter übernehmen · leer lassen = später selbst tippen"
+
+def help_list() -> str:
+    return _("↑↓ choose · Enter take over · Tab whole explanation · Esc done · Ctrl+C cancel")
+
+
+def help_value() -> str:
+    return _("type the value · Enter take over · leave empty = type it yourself later")
 
 
 @dataclass
@@ -98,12 +104,14 @@ def draw(win, st: State, c: Colors) -> None:
     h, w = win.getmaxyx()
     _put(win, 0, 1, st.title, c.title)
     if st.value_for:
-        _put(win, 1, 1, f"Wert für {core.option_text(st.value_for)}: ", curses.A_BOLD)
-        _put(win, 1, 3 + len(core.option_text(st.value_for)) + 10, st.value + "█")
+        prompt = _("Value for {flag}:").format(flag=core.option_text(st.value_for)) + " "
+        _put(win, 1, 1, prompt, curses.A_BOLD)
+        _put(win, 1, 1 + len(prompt), st.value + "█")
     else:
-        _put(win, 1, 1, "Suchen: ", curses.A_BOLD)
-        _put(win, 1, 9, st.query + "█")
-        _put(win, 1, max(w - 18, 30), f"{len(st.shown)} Treffer", curses.A_DIM)
+        label = _("Search:") + " "
+        _put(win, 1, 1, label, curses.A_BOLD)
+        _put(win, 1, 1 + len(label), st.query + "█")
+        _put(win, 1, max(w - 18, 30), _("{count} matches").format(count=len(st.shown)), curses.A_DIM)
 
     detail_rows = 8 if st.full else 4
     list_top, list_bottom = 3, h - detail_rows - 5
@@ -125,7 +133,7 @@ def draw(win, st: State, c: Colors) -> None:
         _put(win, y, 3, core._cut(item.label, col).ljust(col), c.flag | base | curses.A_BOLD)
         _put(win, y, 5 + col, item.text, base)
     if not st.shown:
-        _put(win, list_top, 3, "Nichts gefunden – andere Wörter probieren.", curses.A_DIM)
+        _put(win, list_top, 3, _("Nothing found – try other words."), curses.A_DIM)
 
     y = h - detail_rows - 4
     _rule(win, y)
@@ -136,13 +144,14 @@ def draw(win, st: State, c: Colors) -> None:
         for p in paragraphs:
             lines += textwrap.wrap(p, max(w - 4, 20)) or [""]
         if len(lines) > detail_rows:
-            lines = lines[: detail_rows - 1] + ["… (Tab: alles)" if not st.full else "…"]
+            lines = lines[: detail_rows - 1] + [_("… (Tab: all)") if not st.full else "…"]
         for i, text in enumerate(lines[:detail_rows]):
             _put(win, y + 1 + i, 2, text)
     _rule(win, h - 3)
-    _put(win, h - 2, 1, "Zeile: ", curses.A_BOLD)
-    _put(win, h - 2, 8, st.line, c.line)
-    _put(win, h - 1, 1, st.status or (HELP_VALUE if st.value_for else HELP_LIST),
+    line_label = _("Line:") + " "
+    _put(win, h - 2, 1, line_label, curses.A_BOLD)
+    _put(win, h - 2, 1 + len(line_label), st.line, c.line)
+    _put(win, h - 1, 1, st.status or (help_value() if st.value_for else help_list()),
          c(3) if st.status else curses.A_DIM)
     win.refresh()
 

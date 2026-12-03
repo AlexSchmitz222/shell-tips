@@ -1,0 +1,67 @@
+# Simple rules for hints after a failed command (English).
+#
+# Format:
+#   [Rule name]
+#   command = regular expression matching the command
+#   status  = 127             (optional: only for these exit codes, comma-separated)
+#   hint    = the hint shown to the user, `like this` highlights a command
+#
+# Exit code 127 means "command not found".
+# Smarter checks (that e.g. look whether a file exists) live in shell_tips/core.py (check_...).
+# The German version is data/de/errors.txt.
+# Own rules go to ~/.config/shell-tips/errors.txt (same format).
+
+[cd.. without a space]
+command = ^cd\.\.
+status = 127
+hint = `cd` and `..` need a space between them: `cd ..`
+
+[Windows: cls]
+command = ^cls\b
+status = 127
+hint = On Linux this is `clear` – or simply Ctrl+L.
+
+[Windows: ipconfig / old: ifconfig]
+command = ^(ipconfig|ifconfig)\b
+status = 127
+hint = `ip -br a` shows the IP addresses (or `hostname -I`).
+
+[Windows: copy, move, del, ren, md]
+command = ^(copy|move|del|ren|md)\b
+status = 127
+hint = On Linux: `cp` (copy), `mv` (move/rename), `rm` (delete), `mkdir` (create a folder).
+
+[Windows: tasklist / taskkill]
+command = ^(tasklist|taskkill)\b
+status = 127
+hint = On Linux: `ps aux` or `top` shows processes, `pkill name` stops one.
+
+[Windows: where]
+command = ^where\b
+status = 127
+hint = On Linux this is `which program` (or `type program`).
+
+[Windows: netstat]
+command = ^netstat\b
+status = 127
+hint = `ss -tulpn` shows open ports and connections.
+
+[Mac: open]
+command = ^open\b
+status = 127
+hint = On Linux you open files with `xdg-open file`.
+
+[Mac: brew]
+command = ^brew\b
+status = 127
+hint = On Ubuntu you install programs with `sudo apt install name` (search: `apt search name`).
+
+[python instead of python3]
+command = ^python\b
+status = 127
+hint = On Ubuntu it is called `python3`.
+
+[pip missing]
+command = ^pip3?\b
+status = 127
+hint = pip is not installed. Usually you do not want pip at all, though – see `? python pip` for how it is done on Ubuntu.

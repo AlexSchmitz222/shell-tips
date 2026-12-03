@@ -1,0 +1,587 @@
+# German translation of shell-tips.
+# This file is distributed under the same license as the shell-tips package.
+msgid ""
+msgstr ""
+"Project-Id-Version: shell-tips\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: install.sh:36
+#, python-brace-format
+msgid "shell-tips was removed from {} (backup: {})."
+msgstr "shell-tips wurde aus {} entfernt (Sicherung: {})."
+
+#: install.sh:38
+#, python-brace-format
+msgid "shell-tips is not in {}."
+msgstr "shell-tips ist nicht in {} eingetragen."
+
+#: install.sh:41
+msgid "New terminal windows start without shell-tips."
+msgstr "Neue Terminal-Fenster starten ohne shell-tips."
+
+#: install.sh:43
+#, python-brace-format
+msgid "{} was deleted."
+msgstr "{} wurde gelöscht."
+
+#: install.sh:61
+#, python-brace-format
+msgid "install.sh: {} exists but does not belong to shell-tips. Stopping."
+msgstr "install.sh: {} existiert, gehört aber nicht zu shell-tips. Abbruch."
+
+#: install.sh:71
+#, python-brace-format
+msgid "shell-tips {} was installed to {}."
+msgstr "shell-tips {} wurde nach {} installiert."
+
+#: install.sh:75
+#, python-brace-format
+msgid "shell-tips is already in {}."
+msgstr "shell-tips ist schon in {} eingetragen."
+
+#: install.sh:79
+#, python-brace-format
+msgid "Removed the old entry (backup: {})."
+msgstr "Alten Eintrag entfernt (Sicherung: {})."
+
+#: install.sh:82
+#, python-brace-format
+msgid "shell-tips was added to {}:"
+msgstr "shell-tips wurde in {} eingetragen:"
+
+#: install.sh:86
+msgid "Open a new terminal window (or type: source ~/.bashrc) and try:"
+msgstr "Öffne ein neues Terminal-Fenster (oder tippe: source ~/.bashrc) und probier:"
+
+#: install.sh:87
+msgid "    ? extract zip"
+msgstr "    ? zip entpacken"
+
+#: install.sh:88
+msgid "    cd doesnotexist"
+msgstr "    cd gibtsnicht"
+
+#: install.sh:90
+msgid "Language: shell-tips language de|en|system"
+msgstr "Sprache: shell-tips language de|en|system"
+
+#: shell-tips.bash:104
+msgid "shell-tips: new terminals start without the note from now on (shell-tips greeting on brings it back)."
+msgstr "shell-tips: Neue Terminals starten ab jetzt ohne Hinweis (shell-tips greeting on schaltet ihn wieder ein)."
+
+#: shell-tips.bash:108
+msgid "shell-tips: new terminals show again that shell-tips is running."
+msgstr "shell-tips: Neue Terminals zeigen wieder kurz an, dass shell-tips läuft."
+
+#: shell-tips.bash:110
+msgid "Usage: shell-tips greeting off   or   shell-tips greeting on"
+msgstr "Benutzung: shell-tips greeting off   bzw.   shell-tips greeting on"
+
+#: shell-tips.bash:116
+msgid "shell-tips: hints after errors are off (shell-tips on switches them on again)."
+msgstr "shell-tips: Hinweise nach Fehlern sind aus (shell-tips on schaltet sie wieder ein)."
+
+#: shell-tips.bash:117
+msgid "shell-tips: hints after errors are on."
+msgstr "shell-tips: Hinweise nach Fehlern sind an."
+
+#: shell_tips/cli.py:127
+#, python-brace-format
+msgid "{flag} is already on the line."
+msgstr "{flag} steht schon in der Zeile."
+
+#: shell_tips/cli.py:136
+msgid "What do you want to do? Choose a command or an example"
+msgstr "Was möchtest du tun? Wähle einen Befehl oder ein Beispiel"
+
+#: shell_tips/cli.py:139
+#, python-brace-format
+msgid "shell-tips: I found no man page for “{command}”."
+msgstr "shell-tips: Zu „{command}“ habe ich keine Handbuchseite gefunden."
+
+#: shell_tips/cli.py:158
+#, python-brace-format
+msgid "Language: {setting} (in use: {lang}). Change it with: shell-tips language de|en|system"
+msgstr "Sprache: {setting} (verwendet: {lang}). Ändern mit: shell-tips language de|en|system"
+
+#: shell_tips/cli.py:162
+#, python-brace-format
+msgid "shell-tips: unknown language “{value}”. Possible: {choices}"
+msgstr "shell-tips: unbekannte Sprache „{value}“. Möglich: {choices}"
+
+#: shell_tips/cli.py:167
+msgid "shell-tips now speaks English."
+msgstr "shell-tips spricht jetzt Englisch."
+
+#: shell_tips/cli.py:167
+msgid "shell-tips now speaks German."
+msgstr "shell-tips spricht jetzt Deutsch."
+
+#: shell_tips/cli.py:185 shell_tips/core.py:783
+msgid "? extract zip"
+msgstr "? zip entpacken"
+
+#: shell_tips/cli.py:185
+msgid "💡 shell-tips is running"
+msgstr "💡 shell-tips läuft"
+
+#: shell_tips/cli.py:186
+msgid "choose commands & switches"
+msgstr "Befehle & Schalter wählen"
+
+#: shell_tips/cli.py:186 shell_tips/core.py:820 shell_tips/core.py:1211
+msgid "Ctrl+Space"
+msgstr "Strg+Leertaste"
+
+#: shell_tips/cli.py:83
+msgid "(English man page)"
+msgstr "(englische Handbuchseite)"
+
+#: shell_tips/cli.py:83
+msgid "(German man page)"
+msgstr "(deutsche Handbuchseite)"
+
+#: shell_tips/core.py:1154
+msgid "There is only an English man page for this."
+msgstr "Dazu gibt es nur eine englische Handbuchseite."
+
+#: shell_tips/core.py:1156
+msgid "There is only a German man page for this."
+msgstr "Dazu gibt es nur eine deutsche Handbuchseite."
+
+#: shell_tips/core.py:1158
+msgid "German man pages: `sudo apt install manpages-de`"
+msgstr "Deutsche Handbuchseiten: `sudo apt install manpages-de`"
+
+#: shell_tips/core.py:1170
+msgid "(no description)"
+msgstr "(keine Beschreibung)"
+
+#: shell_tips/core.py:1176
+msgid "not in the man page"
+msgstr "nicht in der Handbuchseite"
+
+#: shell_tips/core.py:1181
+#, python-brace-format
+msgid "also: {flags}"
+msgstr "auch: {flags}"
+
+#: shell_tips/core.py:1185
+#, python-brace-format
+msgid "All switches: ? {command}   ·   whole man page: {man}"
+msgstr "Alle Schalter: ? {command}   ·   ganze Handbuchseite: {man}"
+
+#: shell_tips/core.py:1197
+msgid "Switches"
+msgstr "Schalter"
+
+#: shell_tips/core.py:1206
+msgid "I could not read any switches from the man page."
+msgstr "Schalter konnte ich aus der Handbuchseite nicht herauslesen."
+
+#: shell_tips/core.py:1209
+msgid "Related answers:"
+msgstr "Passende Anleitungen:"
+
+#: shell_tips/core.py:1210
+#, python-brace-format
+msgid "Whole man page: {man}   ·   explain single switches: ? {command} -x …   ·   "
+msgstr "Ganze Handbuchseite: {man}   ·   einzelne Schalter erklären: ? {command} -x …   ·   "
+
+#: shell_tips/core.py:1212
+msgid "search switches and take them over"
+msgstr "Schalter durchsuchen und übernehmen"
+
+#: shell_tips/core.py:1291
+#, python-brace-format
+msgid "Group: {group}"
+msgstr "Gruppe: {group}"
+
+#: shell_tips/core.py:462
+#, python-brace-format
+msgid "Installing/removing programs needs admin rights:\n`sudo {command}`   (or short: `sudo !!` = repeat the last command with sudo)"
+msgstr "Programme installieren/entfernen braucht Admin-Rechte:\n`sudo {command}`   (oder kurz: `sudo !!` = letzten Befehl mit sudo wiederholen)"
+
+#: shell_tips/core.py:484
+#, python-brace-format
+msgid "I don't know a package called “{package}”."
+msgstr "Ein Paket namens „{package}“ kenne ich nicht."
+
+#: shell_tips/core.py:486
+#, python-brace-format
+msgid "Did you mean: {names}?"
+msgstr "Meintest du: {names}?"
+
+#: shell_tips/core.py:487
+#, python-brace-format
+msgid "Search: `apt search {package}`   ·   refresh the package list: `sudo apt update`"
+msgstr "Suchen: `apt search {package}`   ·   Paketliste auffrischen: `sudo apt update`"
+
+#: shell_tips/core.py:499
+#, python-brace-format
+msgid "`sudo` does not apply to `{op}` – your shell writes the file, without admin rights.\nThis works: {fix}"
+msgstr "`sudo` gilt nicht für `{op}` – das Schreiben in die Datei macht deine Shell ohne Admin-Rechte.\nSo klappt es: {fix}"
+
+#: shell_tips/core.py:512
+#, python-brace-format
+msgid "Only the admin may write to “{target}”. `sudo` in front of the command does not help with `{op}`, but this does:\n{fix}"
+msgstr "In „{target}“ darf nur der Admin schreiben. `sudo` vor dem Befehl hilft bei `{op}` nicht, aber das hier:\n{fix}"
+
+#: shell_tips/core.py:521
+#, python-brace-format
+msgid "Only the admin may change things there. With admin rights: `sudo {command}`"
+msgstr "Dort darf nur der Admin etwas ändern. Mit Admin-Rechten: `sudo {command}`"
+
+#: shell_tips/core.py:533
+#, python-brace-format
+msgid "The name contains spaces. Put it in quotes: `cd {name}`\nEven easier: type the first letters and press Tab – bash completes the rest."
+msgstr "Der Name enthält Leerzeichen. Setz ihn in Anführungszeichen: `cd {name}`\nNoch einfacher: die ersten Buchstaben tippen und Tab drücken – bash ergänzt den Rest."
+
+#: shell_tips/core.py:543
+#, python-brace-format
+msgid "“{target}” is a file, not a folder.\nShow it: `less {name}`   ·   open it with the matching program: `xdg-open {name}`"
+msgstr "„{target}“ ist eine Datei, kein Ordner.\nAnzeigen: `less {name}`   ·   mit passendem Programm öffnen: `xdg-open {name}`"
+
+#: shell_tips/core.py:549
+#, python-brace-format
+msgid "You may not enter “{target}”. Show its contents with admin rights: `sudo ls {name}`"
+msgstr "In „{target}“ darfst du nicht hinein. Inhalt mit Admin-Rechten anzeigen: `sudo ls {name}`"
+
+#: shell_tips/core.py:554
+#, python-brace-format
+msgid "There is no folder “{target}”. Did you mean `cd {name}`?"
+msgstr "Den Ordner „{target}“ gibt es nicht. Meintest du `cd {name}`?"
+
+#: shell_tips/core.py:556
+#, python-brace-format
+msgid "There is no folder “{target}”. `ls` shows what is here (Tab completes names automatically)."
+msgstr "Den Ordner „{target}“ gibt es nicht. Mit `ls` siehst du, was hier liegt (Tab ergänzt Namen automatisch)."
+
+#: shell_tips/core.py:564
+#, python-brace-format
+msgid "“{arg}” is a folder. To the trash: `gio trash {name}`\nDelete it with everything in it, for good: `rm -r {name}` (careful, no trash!)"
+msgstr "„{arg}“ ist ein Ordner. In den Papierkorb: `gio trash {name}`\nEndgültig samt Inhalt löschen: `rm -r {name}` (Vorsicht, kein Papierkorb!)"
+
+#: shell_tips/core.py:572
+#, python-brace-format
+msgid "`rmdir` only deletes empty folders, and “{arg}” is not empty.\nTo the trash: `gio trash {name}`   ·   for good: `rm -r {name}`"
+msgstr "`rmdir` löscht nur leere Ordner, und „{arg}“ ist nicht leer.\nIn den Papierkorb: `gio trash {name}`   ·   endgültig: `rm -r {name}`"
+
+#: shell_tips/core.py:584
+#, python-brace-format
+msgid "“{arg}” is a folder. Folders are copied with `-r`: `cp -r {args}`"
+msgstr "„{arg}“ ist ein Ordner. Ordner kopiert man mit `-r`: `cp -r {args}`"
+
+#: shell_tips/core.py:594
+#, python-brace-format
+msgid "The folder above does not exist yet. With `-p`, mkdir creates all folders in between: `mkdir -p {name}`"
+msgstr "Der Ordner darüber existiert noch nicht. Mit `-p` legt mkdir alle Zwischenordner an: `mkdir -p {name}`"
+
+#: shell_tips/core.py:604
+#, python-brace-format
+msgid "“{name}” is a folder. Go into it: `cd {quoted}`"
+msgstr "„{name}“ ist ein Ordner. Hineinwechseln: `cd {quoted}`"
+
+#: shell_tips/core.py:606
+#, python-brace-format
+msgid "“{name}” may not be run yet. Allow it once: `chmod +x {quoted}`\nThen `{quoted}` works. (Or without chmod: `bash {quoted}`)"
+msgstr "„{name}“ darf noch nicht ausgeführt werden. Einmalig erlauben: `chmod +x {quoted}`\nDanach klappt `{quoted}`. (Oder ohne chmod: `bash {quoted}`)"
+
+#: shell_tips/core.py:611
+#, python-brace-format
+msgid "Programs in the current folder are started with `./` in front: `./{name}`"
+msgstr "Programme im aktuellen Ordner startet man mit `./` davor: `./{name}`"
+
+#: shell_tips/core.py:613
+#, python-brace-format
+msgid "Make it executable once first: `chmod +x {name}`"
+msgstr "Vorher einmal ausführbar machen: `chmod +x {name}`"
+
+#: shell_tips/core.py:620
+msgid "Ctrl+Z only pauses a program, it is still there in the background.\nBring it back: `fg`   ·   show all paused ones: `jobs`   ·   really quit: Ctrl+C"
+msgstr "Strg+Z hält ein Programm nur an, es läuft noch im Hintergrund.\nZurückholen: `fg`   ·   alle angehaltenen anzeigen: `jobs`   ·   wirklich beenden: Strg+C"
+
+#: shell_tips/core.py:636
+msgid "This is not a Git repository. Change to your project folder (`cd project`)\nor create a new one here: `git init`"
+msgstr "Das hier ist kein Git-Repository. Wechsle in deinen Projektordner (`cd projekt`)\noder leg hier ein neues an: `git init`"
+
+#: shell_tips/core.py:646
+msgid "Ubuntu protects its own Python from pip. Depending on what you want:\nA program (e.g. a tool): `pipx install name`  (get pipx with `sudo apt install pipx`)\nA library for the system: `sudo apt install python3-name`\nYour own project: `python3 -m venv .venv && source .venv/bin/activate`, then `pip install` works"
+msgstr "Ubuntu schützt sein eigenes Python vor pip. Je nachdem, was du vorhast:\nEin Programm (z. B. ein Tool): `pipx install name`  (pipx gibt es mit `sudo apt install pipx`)\nBibliothek fürs System: `sudo apt install python3-name`\nEigenes Projekt: `python3 -m venv .venv && source .venv/bin/activate`, danach klappt `pip install`"
+
+#: shell_tips/core.py:669
+#, python-brace-format
+msgid "“{arg}” does not exist. Did you mean “{similar}”?  (Tip: Tab completes names automatically)"
+msgstr "„{arg}“ gibt es nicht. Meintest du „{similar}“?  (Tipp: Tab ergänzt Namen automatisch)"
+
+#: shell_tips/core.py:713
+#, python-brace-format
+msgid "shell-tips: invalid pattern in rule [{title}]: {pattern}"
+msgstr "shell-tips: ungültiges Muster in Regel [{title}]: {pattern}"
+
+#: shell_tips/core.py:755
+msgid "💡 Tip:"
+msgstr "💡 Tipp:"
+
+#: shell_tips/core.py:783
+msgid "Just ask, e.g.:"
+msgstr "Frag einfach, z. B.:"
+
+#: shell_tips/core.py:784
+msgid "? install program"
+msgstr "? programm installieren"
+
+#: shell_tips/core.py:784
+msgid "? disk space"
+msgstr "? speicherplatz"
+
+#: shell_tips/core.py:785
+msgid "What else shell-tips can do:"
+msgstr "Was shell-tips sonst noch kann:"
+
+#: shell_tips/core.py:790
+#, python-brace-format
+msgid "More about one of them, e.g.: ? {name}"
+msgstr "Mehr zu einem davon, z. B.: ? {name}"
+
+#: shell_tips/core.py:792
+#, python-brace-format
+msgid "I have no ready-made answer for “{query}”. According to the man pages, these might fit:"
+msgstr "Zu „{query}“ habe ich keine fertige Anleitung. Laut Handbuchseiten könnten diese passen:"
+
+#: shell_tips/core.py:795
+msgid "According to the man pages, these might fit too:"
+msgstr "Laut Handbuchseiten könnten auch diese passen:"
+
+#: shell_tips/core.py:797
+msgid "keyword"
+msgstr "stichwort"
+
+#: shell_tips/core.py:799
+#, python-brace-format
+msgid "I don't know anything about “{query}” yet. Try other words, or:"
+msgstr "Zu „{query}“ kenne ich noch nichts. Versuch andere Wörter, oder:"
+
+#: shell_tips/core.py:800
+msgid "searches the man pages"
+msgstr "durchsucht die Handbuchseiten"
+
+#: shell_tips/core.py:801
+msgid "help for shell-tips and own entries"
+msgstr "Hilfe zu shell-tips und eigene Einträge"
+
+#: shell_tips/core.py:813
+msgid "English"
+msgstr "Englisch"
+
+#: shell_tips/core.py:813
+msgid "German"
+msgstr "Deutsch"
+
+#: shell_tips/core.py:813
+msgid "system language"
+msgstr "Systemsprache"
+
+#: shell_tips/core.py:815
+msgid "small hints for bash, completely offline"
+msgstr "kleine Hinweise für die bash, komplett offline"
+
+#: shell_tips/core.py:816
+msgid "Looking things up"
+msgstr "Nachschlagen"
+
+#: shell_tips/core.py:817
+msgid "? keywords"
+msgstr "? stichwörter"
+
+#: shell_tips/core.py:817
+msgid "look up how to do something, e.g. ? extract zip"
+msgstr "nachschlagen, wie etwas geht, z. B. ? zip entpacken"
+
+#: shell_tips/core.py:818
+msgid "? command"
+msgstr "? befehl"
+
+#: shell_tips/core.py:818
+msgid "explain a command with all its switches, e.g. ? tar"
+msgstr "Befehl erklären, mit allen Schaltern, z. B. ? tar"
+
+#: shell_tips/core.py:819
+msgid "? command -switch …"
+msgstr "? befehl -schalter …"
+
+#: shell_tips/core.py:819
+msgid "explain only the switches used, e.g. ? tar -xzf a.tar.gz"
+msgstr "nur die benutzten Schalter erklären, z. B. ? tar -xzf a.tar.gz"
+
+#: shell_tips/core.py:820
+msgid "while typing: search matching commands or switches and take them"
+msgstr "beim Tippen: passende Befehle bzw. Schalter durchsuchen und in die"
+
+#: shell_tips/core.py:821
+msgid "over into the line (nothing is run; Esc done, Ctrl+C cancel)"
+msgstr "Zeile übernehmen (wird nicht ausgeführt; Esc fertig, Strg+C abbrechen)"
+
+#: shell_tips/core.py:822
+msgid "shell-tips keywords"
+msgstr "shell-tips stichwörter"
+
+#: shell_tips/core.py:822
+msgid "the same as ?"
+msgstr "dasselbe wie ?"
+
+#: shell_tips/core.py:823
+msgid "shell-tips search keywords"
+msgstr "shell-tips search stichwörter"
+
+#: shell_tips/core.py:823
+msgid "the same (spelled out)"
+msgstr "dasselbe (ausführlich geschrieben)"
+
+#: shell_tips/core.py:824
+msgid "Explanations come from the man pages, in your language if installed (German: manpages-de)."
+msgstr "Erklärungen kommen aus den Handbuchseiten, in deiner Sprache, wenn installiert (Deutsch: manpages-de)."
+
+#: shell_tips/core.py:825
+msgid "If there is no ready-made answer, ? suggests matching commands from the man pages."
+msgstr "Findet sich keine Anleitung, schlägt ? passende Befehle aus den Handbuchseiten vor."
+
+#: shell_tips/core.py:826
+msgid "Hints after errors"
+msgstr "Hinweise nach Fehlern"
+
+#: shell_tips/core.py:827
+msgid "After a failed command, shell-tips speaks up by itself if it knows something."
+msgstr "Nach einem fehlgeschlagenen Befehl meldet sich shell-tips von selbst, wenn es etwas weiß."
+
+#: shell_tips/core.py:828
+msgid "switch hints off (this window only)"
+msgstr "Hinweise ausschalten (nur dieses Fenster)"
+
+#: shell_tips/core.py:829
+msgid "switch them on again"
+msgstr "wieder einschalten"
+
+#: shell_tips/core.py:830
+msgid "shell-tips check --status N -- \"command\""
+msgstr "shell-tips check --status N -- \"befehl\""
+
+#: shell_tips/core.py:831
+msgid "get the hint for a command with exit code N"
+msgstr "Hinweis zu einem Befehl mit Exit-Code N holen"
+
+#: shell_tips/core.py:832
+msgid "(shell-tips does this by itself, handy for trying things out)"
+msgstr "(macht shell-tips von selbst, praktisch zum Ausprobieren)"
+
+#: shell_tips/core.py:833
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: shell_tips/core.py:834
+#, python-brace-format
+msgid "language (now: {name})"
+msgstr "Sprache (jetzt: {name})"
+
+#: shell_tips/core.py:836
+msgid "no note when a terminal opens (permanently)"
+msgstr "kein Hinweis mehr beim Öffnen eines Terminals (dauerhaft)"
+
+#: shell_tips/core.py:837
+msgid "show the note again"
+msgstr "Hinweis wieder anzeigen"
+
+#: shell_tips/core.py:838
+msgid "environment variable: output without colors"
+msgstr "Umgebungsvariable: Ausgabe ohne Farben"
+
+#: shell_tips/core.py:839
+msgid "Help"
+msgstr "Hilfe"
+
+#: shell_tips/core.py:840
+msgid "this help (also: shell-tips, -h, --help)"
+msgstr "diese Hilfe (auch: shell-tips, -h, --help)"
+
+#: shell_tips/core.py:841
+msgid "Own entries"
+msgstr "Eigene Einträge"
+
+#: shell_tips/core.py:842
+#, python-brace-format
+msgid "Create files in the same format as in {folder}:"
+msgstr "Dateien im selben Format wie in {folder} anlegen:"
+
+#: shell_tips/core.py:843
+msgid "(for ?)"
+msgstr "(für ?)"
+
+#: shell_tips/core.py:844
+msgid "(for hints after errors)"
+msgstr "(für Hinweise nach Fehlern)"
+
+#: shell_tips/core.py:846
+msgid "Example for tasks.txt:"
+msgstr "Beispiel für tasks.txt:"
+
+#: shell_tips/core.py:847
+msgid "[Shrink pictures]"
+msgstr "[Bilder verkleinern]"
+
+#: shell_tips/core.py:848
+msgid "picture photo shrink size resize"
+msgstr "bild foto verkleinern größe kleiner"
+
+#: shell_tips/core.py:849
+msgid "picture.jpg -resize 50% small.jpg   # needs: sudo apt install imagemagick"
+msgstr "bild.jpg -resize 50% klein.jpg   # braucht: sudo apt install imagemagick"
+
+#: shell_tips/core.py:850
+msgid "Removing"
+msgstr "Entfernen"
+
+#: shell_tips/core.py:852
+msgid "takes shell-tips out of ~/.bashrc and deletes the program"
+msgstr "nimmt shell-tips aus ~/.bashrc und löscht das Programm"
+
+#: shell_tips/picker.py:107
+#, python-brace-format
+msgid "Value for {flag}:"
+msgstr "Wert für {flag}:"
+
+#: shell_tips/picker.py:111
+msgid "Search:"
+msgstr "Suche:"
+
+#: shell_tips/picker.py:114
+#, python-brace-format
+msgid "{count} matches"
+msgstr "{count} Treffer"
+
+#: shell_tips/picker.py:136
+msgid "Nothing found – try other words."
+msgstr "Nichts gefunden – versuch andere Wörter."
+
+#: shell_tips/picker.py:147
+msgid "… (Tab: all)"
+msgstr "… (Tab: alles)"
+
+#: shell_tips/picker.py:151
+msgid "Line:"
+msgstr "Zeile:"
+
+#: shell_tips/picker.py:22
+msgid "↑↓ choose · Enter take over · Tab whole explanation · Esc done · Ctrl+C cancel"
+msgstr "↑↓ wählen · Enter übernehmen · Tab ganze Erklärung · Esc fertig · Strg+C abbrechen"
+
+#: shell_tips/picker.py:26
+msgid "type the value · Enter take over · leave empty = type it yourself later"
+msgstr "Wert tippen · Enter übernehmen · leer lassen = später selbst eintippen"
+
+#: shell_tips/system.py:198
+#, python-brace-format
+msgid "shell-tips: could not read {path}: {error}"
+msgstr "shell-tips: {path} konnte nicht gelesen werden: {error}"

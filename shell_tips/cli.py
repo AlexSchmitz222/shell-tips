@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Command-line frontend: reads argv, wires the local adapter into the core, prints.
 
-    shell-tips search zip entpacken        look something up (short form: ? zip entpacken)
+    shell-tips search extract zip          look something up (short form: ? extract zip)
     shell-tips check --status 1 -- "cmd"   hint for a failed command (called by shell-tips.bash)
+    shell-tips pick --point N -- "line"    Ctrl+Space picker (called by shell-tips.bash)
+    shell-tips language [de|en|system]     show or set the language
+    shell-tips say "text {}" args…         print a translated text (for shell-tips.bash, install.sh)
+    shell-tips greeting                    the one-line note for new terminals
     shell-tips help                        show help
 """
 
@@ -12,23 +16,44 @@ import os
 import sys
 from pathlib import Path
 
-from .system import LocalSystem, all_commands_apropos, path_commands, show, terminal_width, color_wanted, load_entries, own_data_dir, read_version
 from . import core
+from .core import _
+from .system import (LocalSystem, all_commands_apropos, color_wanted, env_languages, load_entries,
+                     load_translation, own_data_dir, path_commands, read_language_setting, read_version,
+                     show, terminal_width, write_language_setting)
 
 PROGRAM_DIR = Path(__file__).resolve().parent.parent
+LANG = "en"  # the language in use, set by setup_language()
 
 
 def warn(message: str) -> None:
     print(message, file=sys.stderr)
 
 
-def data_dirs() -> list[Path]:
-    return [PROGRAM_DIR / "data", own_data_dir()]
+def setup_language() -> str:
+    global LANG
+    LANG = core.choose_language(read_language_setting(), env_languages())
+    core.set_translation(load_translation(PROGRAM_DIR, LANG))
+    return LANG
+
+
+def data_dir(lang: str) -> Path:
+    return PROGRAM_DIR / "data" / lang
+
+
+def load_tasks() -> list[core.Entry]:
+    """Tasks in the chosen language, searchable in both; own entries come last."""
+    primary = load_entries("tasks.txt", [data_dir(LANG)], warn)
+    secondary = load_entries("tasks.txt", [data_dir(core.other_language(LANG))], warn)
+    return core.merge_languages(primary, secondary) + load_entries("tasks.txt", [own_data_dir()], warn)
+
+
+def load_rules() -> list[core.Entry]:
+    return load_entries("errors.txt", [data_dir(LANG), own_data_dir()], warn)
 
 
 def cmd_search(args: list[str], style: core.Style) -> int:
-    tasks = load_entries("tasks.txt", data_dirs(), warn)
-    text, code = core.answer(style, " ".join(args), tasks, LocalSystem(), terminal_width())
+    text, code = core.answer(style, " ".join(args), load_tasks(), LocalSystem(), terminal_width(), LANG)
     show(text)
     return code
 
@@ -43,8 +68,7 @@ def cmd_check(args: list[str], style: core.Style) -> int:
         args = args[2:]
     if args[:1] == ["--"]:
         args = args[1:]
-    rules = load_entries("errors.txt", data_dirs(), warn)
-    for hint in core.find_hints(" ".join(args), status, LocalSystem(), rules, warn):
+    for hint in core.find_hints(" ".join(args), status, LocalSystem(), load_rules(), warn):
         print(core.format_hint(style, hint))
     return 0
 
@@ -52,19 +76,19 @@ def cmd_check(args: list[str], style: core.Style) -> int:
 def options_list(part: core.Part, system: LocalSystem):
     """Title, items and already used flags for the switches of a command, or None."""
     for name, covered in core.page_candidates(part):
-        manual = system.manual(name)
-        if manual:
-            page = core.parse_manpage(manual[0], name, manual[1])
-            title = f"{page.title} – {page.summary}" + ("" if page.german else "   (englische Handbuchseite)")
+        page = core.find_manual(system, name, LANG)
+        if page:
+            title = f"{page.title} – {page.summary}"
+            if page.lang != LANG:
+                title += "   " + (_("(English man page)") if page.lang == "en" else _("(German man page)"))
             return title, core.option_items(page), core.present_flags(page, part, covered)
     return None
 
 
 def commands_list() -> list[core.Item]:
-    tasks = load_entries("tasks.txt", data_dirs(), warn)
     installed = path_commands()
-    commands = [c for c in core.parse_apropos(all_commands_apropos(), limit=10**6) if c.name in installed]
-    return core.command_items(tasks, commands)
+    commands = [c for c in core.parse_apropos(all_commands_apropos(LANG), limit=10**6) if c.name in installed]
+    return core.command_items(load_tasks(), commands)
 
 
 def cmd_pick(args: list[str]) -> int:
@@ -100,7 +124,7 @@ def cmd_pick(args: list[str]) -> int:
             ctx = core.line_context(st.line, st.point)
             return not (ctx.part and switch_to_options(st, ctx.part))
         if st.is_checked(item):
-            st.status = f"{item.option.flags[0]} steht schon in der Zeile."
+            st.status = _("{flag} is already on the line.").format(flag=item.option.flags[0])
         elif item.option.takes_arg:
             st.value_for, st.value = item, ""
         else:
@@ -109,10 +133,10 @@ def cmd_pick(args: list[str]) -> int:
         return False
 
     ctx = core.line_context(line, point)
-    st = picker.State(line, point, "Was möchtest du tun? Befehl oder Beispiel wählen", [])
+    st = picker.State(line, point, _("What do you want to do? Choose a command or an example"), [])
     if ctx.mode == "options" and ctx.part:
         if not switch_to_options(st, ctx.part):
-            print(f"shell-tips: Zu „{ctx.part.name}“ habe ich keine Handbuchseite gefunden.", file=sys.stderr)
+            warn(_("shell-tips: I found no man page for “{command}”.").format(command=ctx.part.name))
             return 1
     else:
         st.items, st.word, st.query = commands_list(), ctx.word, ctx.word
@@ -128,12 +152,50 @@ def cmd_pick(args: list[str]) -> int:
     return 0
 
 
+def cmd_language(args: list[str]) -> int:
+    setting = read_language_setting()
+    if not args:
+        print(_("Language: {setting} (in use: {lang}). Change it with: shell-tips language de|en|system").format(
+            setting=setting, lang=LANG))
+        return 0
+    if args[0] not in core.LANGUAGE_SETTINGS:
+        warn(_("shell-tips: unknown language “{value}”. Possible: {choices}").format(
+            value=args[0], choices=", ".join(core.LANGUAGE_SETTINGS)))
+        return 2
+    write_language_setting(args[0])
+    setup_language()  # answer in the new language
+    print(_("shell-tips now speaks English.") if LANG == "en" else _("shell-tips now speaks German."))
+    return 0
+
+
+def cmd_say(args: list[str]) -> int:
+    """say "text with {} placeholders" values…  – translated, for the shell scripts."""
+    if args:
+        print(_(args[0]).format(*args[1:]))
+    return 0
+
+
+def cmd_greeting(style: core.Style) -> int:
+    print(greeting_line(style))
+    return 0
+
+
+def greeting_line(s: core.Style) -> str:
+    return " · ".join([
+        s("1;33", _("💡 shell-tips is running")) + " – " + s("36", _("? extract zip")),
+        s("36", _("Ctrl+Space")) + ": " + _("choose commands & switches"),
+        s("36", "shell-tips help"),
+    ])
+
+
 def cmd_help(style: core.Style) -> int:
-    print(core.format_help(style, str(PROGRAM_DIR), str(own_data_dir()), read_version(PROGRAM_DIR)))
+    print(core.format_help(style, str(PROGRAM_DIR), str(own_data_dir()), read_version(PROGRAM_DIR),
+                           LANG, read_language_setting()))
     return 0
 
 
 def main(argv: list[str]) -> int:
+    setup_language()
     style = core.Style(color_wanted(sys.stdout))
     if not argv or argv[0] in ("help", "-h", "--help"):
         return cmd_help(style)
@@ -146,7 +208,13 @@ def main(argv: list[str]) -> int:
         return cmd_check(rest, style)
     if command == "pick":
         return cmd_pick(rest)
-    return cmd_search(argv, style)  # "shell-tips zip entpacken" works like "? zip entpacken"
+    if command == "language":
+        return cmd_language(rest)
+    if command == "say":
+        return cmd_say(rest)
+    if command == "greeting":
+        return cmd_greeting(style)
+    return cmd_search(argv, style)  # "shell-tips extract zip" works like "? extract zip"
 
 
 def run() -> None:

@@ -1,4 +1,4 @@
-# Simple rules for hints after a failed command.
+# Simple rules for hints after a failed command (German).
 #
 # Format:
 #   [Rule name]
@@ -7,7 +7,8 @@
 #   hint    = the hint shown to the user, `like this` highlights a command
 #
 # Exit code 127 means "command not found".
-# Smarter checks (that e.g. look whether a file exists) live in shell_tips.py (check_...).
+# Smarter checks (that e.g. look whether a file exists) live in shell_tips/core.py (check_...).
+# The English version is data/en/errors.txt.
 # Own rules go to ~/.config/shell-tips/errors.txt (same format).
 
 [cd.. ohne Leerzeichen]

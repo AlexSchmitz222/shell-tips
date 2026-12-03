@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-03
+
+### Added
+
+- English: shell-tips speaks English and German. `shell-tips language de|en|system` chooses
+  the language; `system` (the default) follows the desktop language, with English as fallback.
+- The knowledge base exists per language (`data/en/`, `data/de/`), linked by an `id` per entry,
+  so `?` finds answers with keywords of either language.
+- Man pages and `apropos` prefer the chosen language and fall back to the other one.
+- `tools/i18n.py` (extract, update, check, compile) and `po/de.po`; the tests check that
+  every text is translated.
+
+### Changed
+
+- All texts are English source texts with gettext; German is a translation. This includes
+  the texts of `shell-tips.bash` and `install.sh`.
+- The README is in English.
+
 ## [1.3.2] - 2026-12-02
 
 ### Changed
@@ -51,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Installation as a copy in `~/.local/share/shell-tips` with one line in `~/.bashrc`;
   `install.sh --uninstall` removes both.
 
+[1.4.0]: https://github.com/AlexSchmitz222/shell-tips/compare/v1.3.2...v1.4.0
 [1.3.2]: https://github.com/AlexSchmitz222/shell-tips/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/AlexSchmitz222/shell-tips/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/AlexSchmitz222/shell-tips/compare/v1.2.0...v1.3.0
