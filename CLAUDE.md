@@ -10,3 +10,4 @@ shell-tips ist zweisprachig (Englisch + Deutsch), wie es die globalen Regeln (`~
 - **Wissensbasis:** `data/<sprache>/tasks.txt` und `errors.txt`. Einträge sind über `id = …` verknüpft und stehen in beiden Sprachen in derselben Reihenfolge mit denselben Befehlen (ein Test prüft das). Wer einen Eintrag ändert oder hinzufügt, macht das in beiden Sprachen.
 - **Handbuchseiten/apropos:** zuerst in der gewählten Sprache, sonst in der anderen (`man -L`, `apropos -L`).
 - **Tests:** decken beide Sprachen ab. Deutsche Texte werden über `po/de.po` geprüft (`use_language("de")` in den Tests).
+- **Logo:** `docs/logo.svg` (Material Design Icons „console-line“, Apache-2.0), Regeln in der globalen CLAUDE.md.

@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" alt="" width="96" align="right">
+
 # shell-tips – small hints for bash
 
 A helper for Linux beginners that fits into the normal Ubuntu terminal.
@@ -215,3 +217,5 @@ question mark.
 ## License
 
 GPL-2.0-or-later, see [LICENSE](LICENSE).
+
+The logo (`docs/logo.svg`) uses the icon "console-line" from [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, Apache-2.0.
