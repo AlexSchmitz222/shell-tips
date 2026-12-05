@@ -4,6 +4,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-05
+
+### Fixed
+
+- `?` no longer leaves filename expansion switched off when it runs in a pipe or in the
+  background, and it keeps a `set -f` the user had set on purpose.
+- The system language follows gettext: the first non-empty one of `LANGUAGE`, `LC_ALL`,
+  `LC_MESSAGES`, `LANG` decides, and `C`/`POSIX` means English.
+- The installed `install.sh` and `shell-tips.py` are executable again, so
+  `~/.local/share/shell-tips/install.sh --uninstall` works after `tools/build.sh install`.
+- The line in `~/.bashrc` is guarded with a file check, so a removed installation does not
+  print an error in every new shell. Installing again keeps the first `.bashrc` backup and
+  no longer piles up blank lines.
+- Ctrl+Space does not hand path-like names (`./run.sh`) to `man`.
+- File names with control characters are no longer shown in "did you mean" hints.
+- `shell-tips` and `shell-tips greeting` work in shells with `set -u`.
+- The README unpacks the release ZIP into a private temporary folder.
+
 ## [1.4.0] - 2026-12-03
 
 ### Added

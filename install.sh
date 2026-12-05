@@ -10,7 +10,7 @@ set -euo pipefail
 SRC=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 TARGET="${XDG_DATA_HOME:-$HOME/.local/share}/shell-tips"
 FILES=(shell-tips.bash shell-tips.py shell_tips data VERSION LICENSE README.md install.sh)
-LINE="source \"$TARGET/shell-tips.bash\"   # shell-tips: hints for bash"
+LINE="[ -f \"$TARGET/shell-tips.bash\" ] && source \"$TARGET/shell-tips.bash\"   # shell-tips: hints for bash"
 RC="$HOME/.bashrc"
 # Matches our line, also older ones (repo folder, old name "tipp").
 OURS='/(shell-tips|tipp)\.bash"   # (shell-tips|tipp)'
@@ -21,8 +21,12 @@ say() {
 }
 
 remove_rc_entries() {
-    cp "$RC" "$RC.$1"
-    grep -vE "$OURS" "$RC.$1" > "$RC" || true
+    cp -n "$RC" "$RC.$1" 2> /dev/null || true   # keep the first backup
+    local rest
+    rest=$(mktemp)
+    grep -vE "$OURS" "$RC" > "$rest" || true
+    cat "$rest" > "$RC"
+    rm -f "$rest"
 }
 
 if ! command -v python3 > /dev/null; then
@@ -68,6 +72,7 @@ if [[ $SRC != "$(readlink -f "$TARGET" 2>/dev/null || true)" ]]; then
     find "$NEW" -name __pycache__ -type d -prune -exec rm -rf {} +
     rm -rf -- "$TARGET"
     mv -- "$NEW" "$TARGET"
+    chmod +x -- "$TARGET/install.sh" "$TARGET/shell-tips.py"
     say "shell-tips {} was installed to {}." "$(cat "$TARGET/VERSION")" "$TARGET"
 fi
 
@@ -78,7 +83,9 @@ else
         remove_rc_entries before-shell-tips-install
         say "Removed the old entry (backup: {})." "$RC.before-shell-tips-install"
     fi
-    printf '\n%s\n' "$LINE" >> "$RC"
+    # a blank line before our line, unless the file ends with one (or is empty)
+    if [[ -s $RC && -n $(tail -n 1 "$RC") ]]; then echo >> "$RC"; fi
+    printf '%s\n' "$LINE" >> "$RC"
     say "shell-tips was added to {}:" "$RC"
     echo "    $LINE"
 fi

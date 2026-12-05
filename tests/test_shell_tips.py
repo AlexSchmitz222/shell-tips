@@ -104,6 +104,11 @@ class Language(unittest.TestCase):
         self.assertEqual(core.choose_language("system", ["en:en_GB.UTF-8", None, None, "de_DE.UTF-8"]), "en")
         self.assertEqual(core.choose_language("system", ["fr_FR:de_DE", None]), "de")  # first supported one
         self.assertEqual(core.choose_language("system", ["fr_FR.UTF-8", "C"]), "en")  # nothing fits: English
+        # like gettext: the first non-empty variable decides, C/POSIX means English
+        self.assertEqual(core.choose_language("system", [None, "C.UTF-8", None, "de_DE.UTF-8"]), "en")
+        self.assertEqual(core.choose_language("system", [None, None, "C", "de_DE"]), "en")
+        self.assertEqual(core.choose_language("system", ["fr_FR", None, None, "de_DE"]), "en")
+        self.assertEqual(core.choose_language("system", ["de:en", "C", None, None]), "en")
         self.assertEqual(core.choose_language("kaputt", []), "en")
 
     def test_other_language(self):

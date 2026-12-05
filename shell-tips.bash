@@ -25,6 +25,7 @@ __shell_tips_last_nr=""
 __shell_tips_hook() {
     local status=$?
     local line nr cmd
+    __shell_tips_restore_glob
 
     line=$(HISTTIMEFORMAT='' builtin history 1)
     if [[ $line =~ ^[[:space:]]*([0-9]+)[*[:space:]]+(.*)$ ]]; then
@@ -45,7 +46,7 @@ __shell_tips_hook() {
     case $status in
         0 | 130 | 141) return $status ;;
     esac
-    [[ -n $SHELL_TIPS_OFF ]] && return $status
+    [[ -n ${SHELL_TIPS_OFF:-} ]] && return $status
 
     python3 "$SHELL_TIPS_DIR/shell-tips.py" check --status "$status" -- "$cmd"
     return $status
@@ -58,13 +59,21 @@ fi
 
 # "?" is a filename wildcard in bash. The alias briefly disables globbing
 # (set -f) so that "? wie geht das?" is not expanded.
+# The alias remembers whether globbing was already off. The function turns it back on;
+# if "?" ran in a subshell (pipe, background), the prompt hook does it in the main shell.
+__shell_tips_restore_glob() {
+    if [[ -n ${__shell_tips_glob_was:-} ]]; then
+        [[ $__shell_tips_glob_was == off ]] || set +f
+        unset __shell_tips_glob_was
+    fi
+}
 __shell_tips_ask() {
     python3 "$SHELL_TIPS_DIR/shell-tips.py" search -- "$@"
     local status=$?
-    set +f
+    __shell_tips_restore_glob
     return $status
 }
-alias '?'='set -f; __shell_tips_ask'
+alias '?'='__shell_tips_glob_was=on; [[ $- == *f* ]] && __shell_tips_glob_was=off; set -f; __shell_tips_ask'
 
 # Ctrl+Space: pick commands and switches for the line being typed (a curses list).
 # The picker gets the line and cursor, and gives the new ones back on fd 3 –
@@ -98,7 +107,7 @@ __shell_tips_say() {
 }
 
 __shell_tips_greeting() {
-    case $1 in
+    case ${1:-} in
         off)
             mkdir -p "$(dirname "$__shell_tips_no_greeting")" && touch "$__shell_tips_no_greeting" &&
                 __shell_tips_say "shell-tips: new terminals start without the note from now on (shell-tips greeting on brings it back)."
@@ -112,10 +121,10 @@ __shell_tips_greeting() {
 }
 
 shell-tips() {
-    case $1 in
+    case ${1:-} in
         off) SHELL_TIPS_OFF=1; __shell_tips_say "shell-tips: hints after errors are off (shell-tips on switches them on again)." ;;
         on)  unset SHELL_TIPS_OFF; __shell_tips_say "shell-tips: hints after errors are on." ;;
-        greeting) __shell_tips_greeting "$2" ;;
+        greeting) __shell_tips_greeting "${2:-}" ;;
         *)   python3 "$SHELL_TIPS_DIR/shell-tips.py" "$@" ;;
     esac
 }

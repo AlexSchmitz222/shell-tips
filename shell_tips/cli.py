@@ -75,6 +75,8 @@ def cmd_check(args: list[str], style: core.Style) -> int:
 
 def options_list(part: core.Part, system: LocalSystem):
     """Title, items and already used flags for the switches of a command, or None."""
+    if "/" in part.name:    # ./run.sh would be taken for a man page file
+        return None
     for name, covered in core.page_candidates(part):
         page = core.find_manual(system, name, LANG)
         if page:

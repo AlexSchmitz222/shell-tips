@@ -41,12 +41,30 @@ def _(text: str) -> str:
 
 
 def language_from_env(values: list[str | None]) -> str | None:
-    """First supported language in LANGUAGE, LC_ALL, LC_MESSAGES, LANG (in that order)."""
-    for value in values:
-        for part in (value or "").split(":"):
-            code = part.split(".")[0].split("_")[0].split("@")[0].lower()
-            if code in LANGUAGES:
-                return code
+    """Like gettext: the first non-empty one of LANGUAGE, LC_ALL, LC_MESSAGES, LANG decides.
+
+    "C"/"POSIX" there means English (and LANGUAGE is then ignored, as in GNU gettext). Its
+    colon-separated list (only LANGUAGE has one) gives the first supported language.
+    """
+    language = values[0] if values else None
+    # the locale that applies without LANGUAGE: LC_ALL, LC_MESSAGES, LANG (first non-empty)
+    effective = next((v for v in values[1:] if v), "")
+    if effective.split(".")[0] in ("C", "POSIX"):
+        return None
+    for part in (language or effective).split(":"):
+        code = part.split(".")[0].split("_")[0].split("@")[0].lower()
+        if code in LANGUAGES:
+            return code
+    return None
+    locale_value = next((v for v in non_empty[1:] if v), "") if values and values[0] else non_empty[0]
+    # the locale that applies without LANGUAGE: LC_ALL, LC_MESSAGES, LANG (first non-empty)
+    effective = next((v for v in values[1:] if v), "")
+    if effective.split(".")[0] in ("C", "POSIX"):
+        return None
+    for part in non_empty[0].split(":"):
+        code = part.split(".")[0].split("_")[0].split("@")[0].lower()
+        if code in LANGUAGES:
+            return code
     return None
 
 
@@ -420,7 +438,9 @@ def similar_names(system: System, arg: str, dirs_only: bool = False) -> list[str
     p = PurePosixPath(system.expand(arg.rstrip("/") or arg))
     folder = str(p.parent)
     try:
-        names = [n for n in system.list_dir(folder) if not dirs_only or system.is_dir(str(p.parent / n))]
+        # names with control characters would reach the terminal as escape sequences
+        names = [n for n in system.list_dir(folder)
+                 if n.isprintable() and (not dirs_only or system.is_dir(str(p.parent / n)))]
     except OSError:
         return []
     lower = {n.lower(): n for n in names}

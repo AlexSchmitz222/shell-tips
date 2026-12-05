@@ -94,8 +94,9 @@ Download `shell-tips-v<version>.zip` from [releases/](releases/) (or from
 https://github.com/AlexSchmitz222/shell-tips), then:
 
 ```bash
-unzip shell-tips-v1.4.0.zip -d /tmp
-bash /tmp/shell-tips/install.sh
+dir=$(mktemp -d)
+unzip shell-tips-v1.4.1.zip -d "$dir"
+bash "$dir/shell-tips/install.sh"
 ```
 
 `install.sh` copies the program to `~/.local/share/shell-tips/` and adds one line to
