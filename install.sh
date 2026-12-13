@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: CC-BY-NC-4.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Installs shell-tips for the current user:
 #   copies the program to ~/.local/share/shell-tips and adds one line to ~/.bashrc.
 # Run it from an unpacked release ZIP (or the repo). Remove again with: ./install.sh --uninstall
@@ -9,7 +9,7 @@ set -euo pipefail
 
 SRC=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 TARGET="${XDG_DATA_HOME:-$HOME/.local/share}/shell-tips"
-FILES=(shell-tips.bash shell-tips.py shell_tips data VERSION LICENSE README.md install.sh)
+FILES=(shell-tips.bash shell-tips.py shell_tips data VERSION LICENSE LICENSE-DATA README.md install.sh)
 LINE="[ -f \"$TARGET/shell-tips.bash\" ] && source \"$TARGET/shell-tips.bash\"   # shell-tips: hints for bash"
 RC="$HOME/.bashrc"
 # Matches our line, also older ones (repo folder, old name "tipp").

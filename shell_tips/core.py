@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: CC-BY-NC-4.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Pure logic of shell-tips.
 
 Nothing in here touches the system: no os, sys, subprocess or file access.

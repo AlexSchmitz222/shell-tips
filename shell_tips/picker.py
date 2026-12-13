@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: CC-BY-NC-4.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Picker frontend (curses): choose commands and switches with Ctrl+Space.
 
 Only drawing and keys live here. What is shown, how it is filtered and how the

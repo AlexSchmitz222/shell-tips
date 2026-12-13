@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: CC-BY-NC-4.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """shell-tips – hints for bash beginners, fully offline.
 
 Layout:

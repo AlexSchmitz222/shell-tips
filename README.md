@@ -217,8 +217,12 @@ question mark.
 
 ## License
 
-Copyright (c) 2026 Alex Schmitz. [CC BY-NC 4.0](LICENSE): free to share and adapt for
-non-commercial purposes with attribution. Not an open-source licence (not OSI-approved).
-Releases up to 1.4.1 were published under GPL-2.0-or-later and stay available under it.
+Copyright (c) 2026 Alex Schmitz.
+
+- Code: [PolyForm Noncommercial 1.0.0](LICENSE). Free for any non-commercial use, credit is required.
+- Tips and other content (`data/`, docs, images): [CC BY-NC 4.0](LICENSE-DATA).
+
+Both are non-commercial and not OSI open-source licences. Releases up to 1.4.1 were published
+under GPL-2.0-or-later and stay available under it.
 
 The logo (`docs/logo.svg`) uses the icon "console-line" from [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, Apache-2.0.

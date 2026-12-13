@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: CC-BY-NC-4.0
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 #
 # Builds, tests, installs and releases shell-tips.
 #
@@ -20,7 +20,7 @@ NAME="shell-tips-v$VERSION.zip"
 ZIP="dist/$NAME"
 RELEASE="releases/$NAME"
 # Files that go into the ZIP; everything lies in a folder "shell-tips/" inside it
-FILES=(shell-tips.bash shell-tips.py shell_tips data VERSION LICENSE README.md install.sh)
+FILES=(shell-tips.bash shell-tips.py shell_tips data VERSION LICENSE LICENSE-DATA README.md install.sh)
 
 run_tests() {
     echo "→ Translations"
