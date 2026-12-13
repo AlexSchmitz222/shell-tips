@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-4.0
 # shell-tips – hints for bash beginners
 #
 # Load it with one line in ~/.bashrc (install.sh does that for you):

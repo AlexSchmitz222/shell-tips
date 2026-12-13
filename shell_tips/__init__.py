@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-4.0
 """shell-tips – hints for bash beginners, fully offline.
 
 Layout:

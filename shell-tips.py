@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-4.0
 """Entry point, called by shell-tips.bash. The program lives in shell_tips/."""
 
 import sys

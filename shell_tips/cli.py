@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-4.0
 """Command-line frontend: reads argv, wires the local adapter into the core, prints.
 
     shell-tips search extract zip          look something up (short form: ? extract zip)

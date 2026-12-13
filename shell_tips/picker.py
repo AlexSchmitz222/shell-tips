@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-4.0
 """Picker frontend (curses): choose commands and switches with Ctrl+Space.
 
 Only drawing and keys live here. What is shown, how it is filtered and how the

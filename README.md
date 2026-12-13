@@ -217,6 +217,8 @@ question mark.
 
 ## License
 
-GPL-2.0-or-later, see [LICENSE](LICENSE).
+Copyright (c) 2026 Alex Schmitz. [CC BY-NC 4.0](LICENSE): free to share and adapt for
+non-commercial purposes with attribution. Not an open-source licence (not OSI-approved).
+Releases up to 1.4.1 were published under GPL-2.0-or-later and stay available under it.
 
 The logo (`docs/logo.svg`) uses the icon "console-line" from [Material Design Icons](https://pictogrammers.com/library/mdi/) by Pictogrammers, Apache-2.0.

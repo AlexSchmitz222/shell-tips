@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-2.0-or-later
+# SPDX-License-Identifier: CC-BY-NC-4.0
 """Translation workflow for shell-tips (gettext).
 
     tools/i18n.py extract    # sources → po/shell-tips.pot
